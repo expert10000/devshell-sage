@@ -42,7 +42,8 @@ def run(output_root, distro):
     lower = parent.get('parameters', {}).get('lowerQualification', {})
     records = lower.get('records', [])
     if (len(records) != len(CAPABILITIES)
-            or [item.get('capabilityId') for item in records] != sorted(CAPABILITIES)
+            or any(not isinstance(item, dict) for item in records)
+            or sorted(item.get('capabilityId', '') for item in records) != sorted(CAPABILITIES)
             or any(not re.fullmatch(r'[0-9a-f]{64}', item.get('recordId', '')) for item in records)):
         raise ValueError('Current Sage L3 qualification record IDs are required.')
     snapshot = REPRO.repository_snapshot(ROOT)

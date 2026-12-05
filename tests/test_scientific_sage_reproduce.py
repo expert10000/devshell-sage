@@ -30,6 +30,21 @@ class ReproducibilityContractChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'L3 qualification record IDs'):
                 MANAGED.run(path, 'Ubuntu')
 
+    def test_managed_run_accepts_l3_links_in_capability_order(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            records = [{'capabilityId': capability, 'recordId': 'a' * 64}
+                       for capability in reversed(MANAGED.CAPABILITIES)]
+            (path / 'request.json').write_text(json.dumps({
+                'schemaVersion': 1, 'runId': 'a' * 32, 'runtimeId': 'sage-wsl',
+                'recipeId': 'sage.reproduce-exact',
+                'parameters': {'lowerQualification': {'records': records}}
+            }), encoding='utf-8')
+            with patch.object(MANAGED.REPRO, 'repository_snapshot',
+                              return_value={'dirty': True, 'commit': 'c' * 40}):
+                with self.assertRaisesRegex(ValueError, 'Commit Sage sources'):
+                    MANAGED.run(path, 'Ubuntu')
+
     def test_requires_distinct_matching_runs(self):
         left = {'directory': 'first', 'resultSha256': 'a' * 64, 'runId': 'a' * 32,
                 'distro': 'Ubuntu', 'sageVersion': '9.5',
