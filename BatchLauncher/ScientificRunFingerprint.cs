@@ -74,6 +74,7 @@ public static class ScientificRunFingerprint
         if (runtimeId == "sage-wsl") names.AddRange(new[] { "BatchLauncher/Form1.Scientific.Sage.cs",
             "BatchLauncher/Form1.Scientific.SageQualification.cs", "tools/scientific-sage-worker.py",
             "tools/scientific-sage-wsl.py", "tools/scientific-sage-qualify.py",
+            "tools/scientific-sage-reproduce.py", "tools/scientific-sage-managed-reproduce.py",
             "schemas/scientific-sage-exact.v1.json", "BatchLauncher/ScientificQualificationRecords.Sage.cs" });
         foreach (var name in names)
             files[name] = FileIdentity(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)));
@@ -348,6 +349,11 @@ public static class ScientificRunFingerprint
             names.Add("BatchLauncher/Form1.Scientific.Sage.cs");
         if (recipeId == "sage.qualify-exact") names.AddRange(new[] {
             "BatchLauncher/Form1.Scientific.SageQualification.cs", "tools/scientific-sage-qualify.py",
+            "tools/scientific-sage-wsl.py", "tools/scientific-sage-worker.py",
+            "schemas/scientific-sage-exact.v1.json", "BatchLauncher/ScientificQualificationRecords.Sage.cs" });
+        if (recipeId == "sage.reproduce-exact") names.AddRange(new[] {
+            "BatchLauncher/Form1.Scientific.SageQualification.cs", "tools/scientific-sage-managed-reproduce.py",
+            "tools/scientific-sage-reproduce.py", "tools/scientific-sage-qualify.py",
             "tools/scientific-sage-wsl.py", "tools/scientific-sage-worker.py",
             "schemas/scientific-sage-exact.v1.json", "BatchLauncher/ScientificQualificationRecords.Sage.cs" });
         if (recipeId == "sage.notebook-handoff") names.AddRange(new[] {

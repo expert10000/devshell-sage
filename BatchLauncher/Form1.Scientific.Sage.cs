@@ -43,7 +43,7 @@ public partial class Form1
     {
         if (runtimeId != "sage-wsl") throw new InvalidOperationException("Select SageMath / WSL Ubuntu.");
         var recipe = request.GetProperty("recipeId").GetString() ?? "";
-        if (recipe is not ("sage.version" or "sage.factor-smoke" or "sage.qualify-exact" or "sage.exact.v1" or "sage.notebook-handoff")) throw new InvalidOperationException("Sage recipe is not registered.");
+        if (recipe is not ("sage.version" or "sage.factor-smoke" or "sage.qualify-exact" or "sage.reproduce-exact" or "sage.exact.v1" or "sage.notebook-handoff")) throw new InvalidOperationException("Sage recipe is not registered.");
         var operation = recipe == "sage.exact.v1" ? request.GetProperty("operation").GetString() ?? "" : "";
         if (recipe == "sage.exact.v1" && operation is not ("rational.add" or "polynomial.factor" or "matrix.solve" or "number-field.quadratic.inspect"))
             throw new InvalidOperationException("Sage exact operation is not registered.");
@@ -63,6 +63,10 @@ public partial class Form1
                 ? new System.Text.Json.Nodes.JsonArray(
                     new System.Text.Json.Nodes.JsonObject { ["path"] = "exact/results.json", ["mediaType"] = "application/json" },
                     new System.Text.Json.Nodes.JsonObject { ["path"] = "exact/worker-request.json", ["mediaType"] = "application/json" })
+                : recipe == "sage.reproduce-exact"
+                    ? new System.Text.Json.Nodes.JsonArray(
+                        new System.Text.Json.Nodes.JsonObject { ["path"] = "reproducibility.json", ["mediaType"] = "application/json" },
+                        new System.Text.Json.Nodes.JsonObject { ["path"] = "reproducibility.json.sha256", ["mediaType"] = "text/plain" })
                 : recipe == "sage.notebook-handoff"
                     ? new System.Text.Json.Nodes.JsonArray(
                         new System.Text.Json.Nodes.JsonObject { ["path"] = "handoff/executed.ipynb", ["mediaType"] = "application/x-ipynb+json" },
@@ -71,7 +75,7 @@ public partial class Form1
                     : null;
             ScientificWriteRequest(job, recipe is "sage.exact.v1" or "sage.notebook-handoff" ? parameters : null,
                 additionalOutputs: outputs,
-                timeoutSeconds: recipe == "sage.qualify-exact" ? 600 : recipe == "sage.notebook-handoff" ? 180 : 120);
+                timeoutSeconds: recipe == "sage.reproduce-exact" ? 900 : recipe == "sage.qualify-exact" ? 600 : recipe == "sage.notebook-handoff" ? 180 : 120);
             if (recipe == "sage.notebook-handoff")
                 ScientificNotebookRunRecovery.MarkStarted(directory, job.Id, profileId);
             if (recipe == "sage.exact.v1")
@@ -90,7 +94,7 @@ public partial class Form1
         var timer = Stopwatch.StartNew();
         try
         {
-            if (job.RecipeId == "sage.qualify-exact")
+            if (job.RecipeId is "sage.qualify-exact" or "sage.reproduce-exact")
             {
                 await ScientificExecuteSageQualificationAsync(job);
                 job.Stage = "completed"; job.State = "succeeded";

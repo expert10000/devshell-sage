@@ -15,4 +15,6 @@ dotnet build BatchLauncher/BatchLauncher.csproj -c Release
 
 The app opens on **RUNTIMES / Scientific → WSL Ubuntu → SageMath → Tests**. Use **SageMath to Jupyter** in that panel for the notebook handoff. Gmsh and Python remain available under Windows Native during this transition.
 
+**Reproduce 12 exact cases** starts two separate Sage qualification processes as one managed job. It cold-verifies all saved requests, results, source and runtime identities, then saves a candidate L4 record. This is reproducibility evidence, not a certified L4 qualification or broker promotion.
+
 Source history: [expert10000/devshell-launcher](https://github.com/expert10000/devshell-launcher). This repository has its own remote and builds independently.

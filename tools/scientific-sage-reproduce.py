@@ -17,7 +17,8 @@ SPEC = importlib.util.spec_from_file_location('scientific_sage_qualify', ROOT / 
 QUALIFY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(QUALIFY)
 SOURCES = ('tools/scientific-sage-worker.py', 'tools/scientific-sage-wsl.py',
-           'tools/scientific-sage-qualify.py', 'tools/scientific-sage-reproduce.py')
+           'tools/scientific-sage-qualify.py', 'tools/scientific-sage-reproduce.py',
+           'tools/scientific-sage-managed-reproduce.py')
 HEX = re.compile(r'^[0-9a-f]{64}$')
 RUN = re.compile(r'^[0-9a-f]{32}$')
 

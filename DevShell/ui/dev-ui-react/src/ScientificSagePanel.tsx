@@ -18,6 +18,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
   const running = job?.state === 'running'
   const exact = job?.recipeId === 'sage.exact.v1' ? job.result as unknown as { result?: unknown; diagnostics?: { code?: string; message?: string }[]; state?: string } | undefined : undefined
   const handoff = job?.recipeId === 'sage.notebook-handoff' ? job.result as unknown as { result?: unknown; hashes?: Record<string, string>; sageRunId?: string; state?: string } | undefined : undefined
+  const reproduced = job?.recipeId === 'sage.reproduce-exact' ? job.result as unknown as { sageReproducibilityEvidence?: { verdict?: string; caseCount?: number; qualificationLevel?: string; recordSha256?: string } } | undefined : undefined
   const runExact = () => {
     try {
       if (parameters.length > 8192) throw new Error('Parameters exceed the 8 KiB limit.')
@@ -49,8 +50,10 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
       <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.version' })}>Check Sage installation</button>
       <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.factor-smoke' })}>Test exact factorization</button>
       <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.qualify-exact' })}>Qualify exact Sage cases</button>
+      <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.reproduce-exact' })}>Reproduce 12 exact cases</button>
       <button type="button" disabled={!running} onClick={() => native.send('sage-wsl', 'stop', { jobId: job?.jobId })}>Stop</button>
     </div>
+    {reproduced?.sageReproducibilityEvidence && <p role="status">{reproduced.sageReproducibilityEvidence.verdict} / {reproduced.sageReproducibilityEvidence.caseCount} cases / {reproduced.sageReproducibilityEvidence.qualificationLevel}. Saved record SHA-256: <code>{reproduced.sageReproducibilityEvidence.recordSha256}</code></p>}
     {job && <><p role="status">{job.recipeId}: {job.state} / {job.stage ?? 'queued'} / {Math.round(job.durationMs / 1000)} s</p>
       {job.error && <p role="alert">{job.error}</p>}
       <pre aria-label="SageMath test log">{job.log || 'Waiting for WSL output…'}</pre>

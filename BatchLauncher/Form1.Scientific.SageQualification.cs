@@ -9,21 +9,25 @@ public partial class Form1
     private async Task ScientificExecuteSageQualificationAsync(ScientificJob job)
     {
         var source = ScientificSourceRoot;
-        var suite = Path.Combine(source, "tools", "scientific-sage-qualify.py");
+        var reproduce = job.RecipeId == "sage.reproduce-exact";
+        var suite = Path.Combine(source, "tools", reproduce ? "scientific-sage-managed-reproduce.py" : "scientific-sage-qualify.py");
+        var qualifier = Path.Combine(source, "tools", "scientific-sage-qualify.py");
+        var verifier = Path.Combine(source, "tools", "scientific-sage-reproduce.py");
         var adapter = Path.Combine(source, "tools", "scientific-sage-wsl.py");
         var worker = Path.Combine(source, "tools", "scientific-sage-worker.py");
         var schema = Path.Combine(source, "schemas", "scientific-sage-exact.v1.json");
-        if (!File.Exists(suite) || !File.Exists(adapter) || !File.Exists(worker) || !File.Exists(schema))
+        if (!File.Exists(suite) || !File.Exists(adapter) || !File.Exists(worker) || !File.Exists(schema)
+            || (reproduce && (!File.Exists(qualifier) || !File.Exists(verifier))))
             throw new FileNotFoundException("The Sage qualification worker or schema is missing from this installation.");
         var evidence = await Task.Run(() => ScientificSageCurrentEvidence(90000), job.Cancellation.Token);
         if (evidence == null || job.FingerprintComponents == null)
             throw new InvalidOperationException("Sage WSL environment fingerprint is unavailable. Check Ubuntu and retry.");
         ScientificRunFingerprint.RecordWslEvidence(job.FingerprintComponents, job.ExecutedFiles, evidence);
         var python = ScientificExecutable("python.exe");
-        foreach (var path in new[] { python, suite, adapter, worker, schema })
+        foreach (var path in new[] { python, suite, adapter, worker, schema }.Concat(reproduce ? new[] { qualifier, verifier } : Array.Empty<string>()))
             job.ExecutedFiles.Add(ScientificRunFingerprint.ExecutedFile(path, path == python ? "executable" : "argument"));
         var distro = ScientificSageDistro();
-        job.Stage = "sage-exact-suite";
+        job.Stage = reproduce ? "sage-reproducibility" : "sage-exact-suite";
         var start = new ProcessStartInfo(python)
         {
             WorkingDirectory = source, UseShellExecute = false, CreateNoWindow = true,
@@ -34,11 +38,11 @@ public partial class Form1
             start.ArgumentList.Add(argument);
         start.Environment.Remove("PYTHONPATH");
         start.Environment["PYTHONNOUSERSITE"] = "1";
-        ScientificLog(job, "$ Sage exact qualification / Ubuntu WSL\n");
+        ScientificLog(job, reproduce ? "$ Two independent Sage exact suites / Ubuntu WSL\n" : "$ Sage exact qualification / Ubuntu WSL\n");
         using var process = new Process { StartInfo = start };
         using var owner = new OwnedProcessJob();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(job.Cancellation.Token, _scientificLifetime.Token);
-        cancellation.CancelAfter(TimeSpan.FromSeconds(600));
+        cancellation.CancelAfter(TimeSpan.FromSeconds(reproduce ? 900 : 600));
         if (!process.Start()) throw new InvalidOperationException("Could not start the Sage qualification suite.");
         owner.Add(process);
         async Task Drain(StreamReader reader)
@@ -54,20 +58,22 @@ public partial class Form1
         {
             owner.Stop(); await process.WaitForExitAsync(); await Task.WhenAll(stdout, stderr);
             if (job.Cancellation.IsCancellationRequested || _scientificLifetime.IsCancellationRequested) throw;
-            throw new TimeoutException("Sage exact qualification exceeded 600 seconds.");
+            throw new TimeoutException($"Sage exact qualification exceeded {(reproduce ? 900 : 600)} seconds.");
         }
         await Task.WhenAll(stdout, stderr);
         job.ExitCode = process.ExitCode;
         job.Steps.Add(new { stage = job.Stage, executable = python, arguments = new[] { suite, "--output-root", job.Directory, "--distro", distro }, exitCode = process.ExitCode });
         if (process.ExitCode != 0)
-            throw new InvalidOperationException("Sage exact qualification failed. See the case log and saved results.");
+            throw new InvalidOperationException(reproduce ? "Sage reproducibility failed. See the two case logs and saved results."
+                : "Sage exact qualification failed. See the case log and saved results.");
         var resultPath = Path.Combine(job.Directory, "results.json");
         if (!File.Exists(resultPath) || new FileInfo(resultPath).Length > 1048576)
             throw new InvalidDataException("Sage qualification result is missing or too large.");
         using var document = JsonDocument.Parse(File.ReadAllText(resultPath));
         var result = document.RootElement;
         if (result.GetProperty("state").GetString() != "succeeded"
-            || result.GetProperty("sageExactEvidence").GetProperty("verdict").GetString() != "passed")
+            || (reproduce ? result.GetProperty("sageReproducibilityEvidence").GetProperty("verdict").GetString() != "reproduced"
+                : result.GetProperty("sageExactEvidence").GetProperty("verdict").GetString() != "passed"))
             throw new InvalidDataException("Sage qualification did not save passed evidence.");
     }
 }
