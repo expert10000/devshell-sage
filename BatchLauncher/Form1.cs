@@ -32,6 +32,7 @@ public partial class Form1 : Form
     public Form1()
     {
         InitializeComponent();
+        Text = "DevShell Sage";
         InitializeBrowserHost();
         _workspaceProfiles = WorkspaceProfileStore.GetProfiles();
         var selectedWorkspaceProfile =

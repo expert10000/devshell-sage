@@ -33,19 +33,19 @@ function hostRootFor(projects: ScientificProject[]) {
 
 export function ScientificRuntimesWorkspace({ profileId, projects, bridge }: { profileId: string | null; projects: ScientificProject[]; bridge: ScientificBridge | null }) {
   const hostRoot = hostRootFor(projects)
-  const [execution, setExecution] = useState<RuntimeExecution>('windows-native')
-  const [runtimeKind, setRuntimeKind] = useState('cgal')
+  const [execution, setExecution] = useState<RuntimeExecution>('wsl')
+  const [runtimeKind, setRuntimeKind] = useState('sage')
   const [historyComparison, setHistoryComparison] = useState<string[]>([])
   const [historyFocus, setHistoryFocus] = useState<string | null>(null)
   const [booleanInputs, setBooleanInputs] = useState({ a: '', b: '' })
-  const [section, setSection] = useState<ScientificSection>('State')
+  const [section, setSection] = useState<ScientificSection>('Tests')
   const [overrides, setOverrides] = useState<Record<string, Partial<RuntimeProfile>>>({})
   const [copyStatus, setCopyStatus] = useState('')
   const [report, setReport] = useState<ScientificRuntimeReport | null>(null)
   const [reportError, setReportError] = useState('')
   const [reportLoading, setReportLoading] = useState(false)
   const reportGeneration = useRef(0)
-  useEffect(() => { reportGeneration.current++; setExecution('windows-native'); setRuntimeKind('cgal'); setSection('State'); setHistoryComparison([]); setHistoryFocus(null); setOverrides({}); setCopyStatus(''); setReport(null); setReportError(''); setReportLoading(false); return () => { reportGeneration.current++ } }, [profileId])
+  useEffect(() => { reportGeneration.current++; setExecution('wsl'); setRuntimeKind('sage'); setSection('Tests'); setHistoryComparison([]); setHistoryFocus(null); setOverrides({}); setCopyStatus(''); setReport(null); setReportError(''); setReportLoading(false); return () => { reportGeneration.current++ } }, [profileId])
   const profiles = useMemo(() => createScientificProfiles(hostRoot, execution), [hostRoot, execution])
   const seed = profiles.find(profile => profile.kind === runtimeKind) ?? profiles[0]
   const plugin = scientificPlugin(seed.kind)
@@ -127,7 +127,7 @@ export function ScientificRuntimesWorkspace({ profileId, projects, bridge }: { p
     setExecution('windows-native'); setRuntimeKind(target.kind); setSection('Artifacts'); setHistoryComparison([])
   }
   return <main className="scientific-runtime-workspace" aria-label="Scientific Runtimes">
-    <header className="scientific-runtime-header"><div><span className="scientific-runtime-kicker">RUNTIMES / SCIENTIFIC</span><h1>Scientific Runtimes</h1><p>A scientific-runtime laboratory for MATH3D. Profiles describe intent; probes establish readiness.</p></div><div className="scientific-runtime-header-actions"><button disabled={reportLoading} onClick={loadReport}>{reportLoading ? 'Loading report...' : 'Load local report'}</button>{configured && runtime.id === 'gmsh-win-conda' && <button disabled={native.busy || native.pending} onClick={() => native.send(runtime.id, 'install-runtime')}>Install / repair Gmsh</button>}{configured && plugin?.holdTest && <button disabled={native.busy || native.pending} onClick={() => native.send(runtime.id, 'test-hold')}>Run 30-second Stop test</button>}<p className="scientific-runtime-note">{report ? `Recorded ${new Date(report.generatedAt).toLocaleString()}` : 'No inventory loaded / opening does not run probes'}. Test job runs only when clicked.</p></div></header>
+    <header className="scientific-runtime-header"><div><span className="scientific-runtime-kicker">DEVSHELL SAGE / SCIENTIFIC</span><h1>SageMath &amp; Jupyter</h1><p>Exact mathematics in WSL, reproducible tests, and notebook handoff.</p></div><div className="scientific-runtime-header-actions"><button disabled={reportLoading} onClick={loadReport}>{reportLoading ? 'Loading report...' : 'Load local report'}</button>{configured && runtime.id === 'gmsh-win-conda' && <button disabled={native.busy || native.pending} onClick={() => native.send(runtime.id, 'install-runtime')}>Install / repair Gmsh</button>}{configured && plugin?.holdTest && <button disabled={native.busy || native.pending} onClick={() => native.send(runtime.id, 'test-hold')}>Run 30-second Stop test</button>}<p className="scientific-runtime-note">{report ? `Recorded ${new Date(report.generatedAt).toLocaleString()}` : 'No inventory loaded / opening does not run probes'}. Test job runs only when clicked.</p></div></header>
     {reportError && <p role="alert">{reportError}</p>}
     {native.error && <p role="alert">{native.error}</p>}
     {native.notice && <p role="status">{native.notice}</p>}
