@@ -14,9 +14,22 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('sage_reproduce', ROOT / 'tools/scientific-sage-reproduce.py')
 REPRO = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(REPRO)
+MANAGED_SPEC = importlib.util.spec_from_file_location('sage_managed_reproduce', ROOT / 'tools/scientific-sage-managed-reproduce.py')
+MANAGED = importlib.util.module_from_spec(MANAGED_SPEC)
+MANAGED_SPEC.loader.exec_module(MANAGED)
 
 
 class ReproducibilityContractChecks(unittest.TestCase):
+    def test_managed_run_requires_current_l3_record_ids(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / 'request.json').write_text(json.dumps({
+                'schemaVersion': 1, 'runId': 'a' * 32, 'runtimeId': 'sage-wsl',
+                'recipeId': 'sage.reproduce-exact', 'parameters': {}
+            }), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'L3 qualification record IDs'):
+                MANAGED.run(path, 'Ubuntu')
+
     def test_requires_distinct_matching_runs(self):
         left = {'directory': 'first', 'resultSha256': 'a' * 64, 'runId': 'a' * 32,
                 'distro': 'Ubuntu', 'sageVersion': '9.5',

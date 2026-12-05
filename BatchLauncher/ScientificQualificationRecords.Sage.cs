@@ -140,4 +140,82 @@ public static partial class ScientificQualificationRecords
             return null;
         }
     }
+
+    private static string? SageReproHash(string directory, JsonObject result, string capabilityId)
+    {
+        try
+        {
+            if (!SageExactCases.Any(item => item.Capability == capabilityId)
+                || result["runtimeId"]?.GetValue<string>() != "sage-wsl"
+                || result["recipeId"]?.GetValue<string>() != "sage.reproduce-exact"
+                || result["state"]?.GetValue<string>() != "succeeded"
+                || result["sageReproducibilityEvidence"] is not JsonObject evidence
+                || evidence["verdict"]?.GetValue<string>() != "reproduced"
+                || evidence["qualificationLevel"]?.GetValue<string>() != "candidate-L4"
+                || evidence["caseCount"]?.GetValue<int>() != SageExactCases.Length
+                || evidence["recordPath"]?.GetValue<string>() != "reproducibility.json"
+                || evidence["lowerQualification"]?["records"] is not JsonArray lower
+                || lower.Count != 4
+                || lower.Select(item => item?["capabilityId"]?.GetValue<string>())
+                    .OrderBy(item => item, StringComparer.Ordinal)
+                    .SequenceEqual(SageExactCases.Select(item => item.Capability).Distinct(StringComparer.Ordinal)
+                        .OrderBy(item => item, StringComparer.Ordinal)) == false
+                || lower.Any(item => item?["recordId"]?.GetValue<string>() is not { Length: 64 })
+                || result["validatedCapabilities"] is not JsonArray capabilities
+                || !lower.All(item => capabilities.Any(value => value?.GetValue<string>() == item?["capabilityId"]?.GetValue<string>())))
+                return null;
+            var requestPath = Path.Combine(directory, "request.json");
+            var recordPath = Path.Combine(directory, "reproducibility.json");
+            var sealPath = recordPath + ".sha256";
+            if (!File.Exists(requestPath) || !File.Exists(recordPath) || !File.Exists(sealPath)
+                || new FileInfo(requestPath).Length > 65536 || new FileInfo(recordPath).Length > 1048576
+                || new FileInfo(sealPath).Length > 128
+                || new[] { requestPath, recordPath, sealPath }.Any(path =>
+                    File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))) return null;
+            var recordHash = SageFileHash(recordPath);
+            if (recordHash != evidence["recordSha256"]?.GetValue<string>()
+                || File.ReadAllText(sealPath).Trim() != recordHash) return null;
+            var request = JsonNode.Parse(File.ReadAllText(requestPath)) as JsonObject;
+            var record = JsonNode.Parse(File.ReadAllText(recordPath)) as JsonObject;
+            if (request?["runId"]?.GetValue<string>() != result["runId"]?.GetValue<string>()
+                || request?["parameters"]?["lowerQualification"]?.ToJsonString() != evidence["lowerQualification"]?.ToJsonString()
+                || record?["kind"]?.GetValue<string>() != "sage.exact-reproducibility-candidate"
+                || record["qualificationLevel"]?.GetValue<string>() != "candidate-L4"
+                || record["certified"]?.GetValue<bool>() != false
+                || record["caseCount"]?.GetValue<int>() != SageExactCases.Length
+                || record["sourceCommit"]?.GetValue<string>() != evidence["sourceCommit"]?.GetValue<string>()
+                || record["normalizedCasesSha256"]?.GetValue<string>() != evidence["normalizedCasesSha256"]?.GetValue<string>()
+                || record["sageVersion"]?.GetValue<string>() != result["versions"]?["sage"]?.GetValue<string>()
+                || record["runs"] is not JsonArray runs || runs.Count != 2
+                || evidence["runs"] is not JsonArray reported || reported.Count != 2) return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (var index = 0; index < 2; index++)
+            {
+                var name = index == 0 ? "first" : "second";
+                var childDirectory = Path.Combine(directory, name);
+                var childResultPath = Path.Combine(childDirectory, "results.json");
+                if (!Directory.Exists(childDirectory) || !File.Exists(childResultPath)
+                    || File.GetAttributes(childDirectory).HasFlag(FileAttributes.ReparsePoint)
+                    || File.GetAttributes(childResultPath).HasFlag(FileAttributes.ReparsePoint)
+                    || new FileInfo(childResultPath).Length > 1048576) return null;
+                var child = JsonNode.Parse(File.ReadAllText(childResultPath)) as JsonObject;
+                var runId = runs[index]?["runId"]?.GetValue<string>();
+                var hash = SageFileHash(childResultPath);
+                if (child == null || runId is not { Length: 32 } || !ids.Add(runId)
+                    || child["runId"]?.GetValue<string>() != runId
+                    || child["versions"]?["sage"]?.GetValue<string>() != record["sageVersion"]?.GetValue<string>()
+                    || runs[index]?["directory"]?.GetValue<string>() != Path.GetFullPath(childDirectory)
+                    || runs[index]?["resultSha256"]?.GetValue<string>() != hash
+                    || reported[index]?["runId"]?.GetValue<string>() != runId
+                    || reported[index]?["resultSha256"]?.GetValue<string>() != hash
+                    || SageExactHash(childDirectory, child, capabilityId) == null) return null;
+            }
+            return Digest(evidence.ToJsonString() + "|" + recordHash + "|" + capabilityId);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }

@@ -39,6 +39,12 @@ def run(output_root, distro):
             or parent.get('runtimeId') != 'sage-wsl'
             or parent.get('recipeId') != 'sage.reproduce-exact'):
         raise ValueError('The managed Sage request is invalid.')
+    lower = parent.get('parameters', {}).get('lowerQualification', {})
+    records = lower.get('records', [])
+    if (len(records) != len(CAPABILITIES)
+            or [item.get('capabilityId') for item in records] != sorted(CAPABILITIES)
+            or any(not re.fullmatch(r'[0-9a-f]{64}', item.get('recordId', '')) for item in records)):
+        raise ValueError('Current Sage L3 qualification record IDs are required.')
     snapshot = REPRO.repository_snapshot(ROOT)
     if snapshot['dirty']:
         raise ValueError('Commit Sage sources before managed reproducibility.')
@@ -70,6 +76,7 @@ def run(output_root, distro):
     if record['caseCount'] != 12 or record['qualificationLevel'] != 'candidate-L4':
         raise ValueError('The candidate Sage record is incomplete.')
     evidence = {'verdict': 'reproduced', 'qualificationLevel': 'candidate-L4',
+                'lowerQualification': lower,
                 'recordPath': 'reproducibility.json',
                 'recordSha256': REPRO.sha(record_path),
                 'sourceCommit': record['sourceCommit'],

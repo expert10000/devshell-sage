@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace BatchLauncher;
@@ -52,6 +53,25 @@ public partial class Form1
             throw new InvalidOperationException("Sage exact parameters must be a bounded JSON object.");
         if (recipe == "sage.notebook-handoff" && (parameters.ValueKind != JsonValueKind.Object || parameters.GetRawText().Length > 4096))
             throw new InvalidOperationException("Notebook handoff needs bounded path parameters.");
+        JsonElement? reproducibilityParameters = null;
+        if (recipe == "sage.reproduce-exact")
+        {
+            var current = ScientificQualificationSummary(profileId, runtimeId)["currentRecords"] as JsonArray;
+            var records = new JsonArray();
+            foreach (var capability in new[] { "math.rational.add", "math.polynomial.factor",
+                "math.matrix.solve", "math.number-field.quadratic" })
+            {
+                var match = current?.OfType<JsonObject>().FirstOrDefault(item =>
+                    item["capabilityId"]?.GetValue<string>() == capability
+                    && item["level"]?.GetValue<string>() == "L3"
+                    && item["evidenceId"]?.GetValue<string>() == "sage.exact-suite");
+                if (match?["recordId"]?.GetValue<string>() is not { Length: 64 } recordId)
+                    throw new InvalidOperationException("Current Sage L3 exact qualifications are required. Run 'Qualify 12 exact cases' first.");
+                records.Add(new JsonObject { ["capabilityId"] = capability, ["recordId"] = recordId });
+            }
+            reproducibilityParameters = JsonSerializer.SerializeToElement(
+                new JsonObject { ["lowerQualification"] = new JsonObject { ["records"] = records } }, ScientificJson);
+        }
         if (!_scientificGate.Wait(0)) throw new InvalidOperationException("Another Scientific job is running; stop or wait for it.");
         try
         {
@@ -73,7 +93,8 @@ public partial class Form1
                         new System.Text.Json.Nodes.JsonObject { ["path"] = "handoff/sage-result.json", ["mediaType"] = "application/json" },
                         new System.Text.Json.Nodes.JsonObject { ["path"] = "handoff/results.json", ["mediaType"] = "application/json" })
                     : null;
-            ScientificWriteRequest(job, recipe is "sage.exact.v1" or "sage.notebook-handoff" ? parameters : null,
+            ScientificWriteRequest(job, recipe == "sage.reproduce-exact" ? reproducibilityParameters
+                    : recipe is "sage.exact.v1" or "sage.notebook-handoff" ? parameters : null,
                 additionalOutputs: outputs,
                 timeoutSeconds: recipe == "sage.reproduce-exact" ? 900 : recipe == "sage.qualify-exact" ? 600 : recipe == "sage.notebook-handoff" ? 180 : 120);
             if (recipe == "sage.notebook-handoff")

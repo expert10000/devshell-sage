@@ -1,17 +1,22 @@
 """DS-SCI-016 contract checks and optional real WSL/Sage round trips."""
 
 import json
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / 'tools/scientific-sage-worker.py'
 ADAPTER = ROOT / 'tools/scientific-sage-wsl.py'
+SPEC = importlib.util.spec_from_file_location('scientific_sage_wsl', ADAPTER)
+ADAPTER_MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ADAPTER_MODULE)
 
 
 def exact(numerator, denominator='1'):
@@ -118,11 +123,36 @@ class SageWorkerContractChecks(unittest.TestCase):
             path = request(directory, 'rational.add', {'left': exact(1), 'right': exact(2)})
             process = subprocess.run([sys.executable, str(ADAPTER), 'run', '--request', str(path), '--timeout', '1'],
                                      capture_output=True, text=True, timeout=120)
-            self.assertEqual(process.returncode, 1, process.stderr)
             result = json.loads((directory / 'results.json').read_text(encoding='utf-8'))
+            self.assertIn(process.returncode, (0, 1), process.stderr)
+            self.assertIn(result['state'], ('succeeded', 'timed-out'))
+            if result['state'] == 'timed-out':
+                self.assertEqual(result['diagnostics'][0]['code'], 'transport-timeout')
+            self.assertEqual(result['artifacts'], [])
+
+    def test_transport_timeout_is_recorded(self):
+        class SlowProcess:
+            def __init__(self):
+                self.calls = 0
+
+            def communicate(self, timeout=None):
+                self.calls += 1
+                if self.calls == 1:
+                    raise subprocess.TimeoutExpired('sage', timeout)
+                return '', ''
+
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            path = request(directory, 'rational.add', {'left': exact(1), 'right': exact(2)})
+            process = SlowProcess()
+            with patch.object(ADAPTER_MODULE, 'discover', return_value=('sage', ['python'])):
+                with patch.object(ADAPTER_MODULE, 'wsl_path', return_value='/tmp/sage'):
+                    with patch.object(ADAPTER_MODULE.subprocess, 'Popen', return_value=process):
+                        with patch.object(ADAPTER_MODULE, 'stop_tree') as stop:
+                            result = ADAPTER_MODULE.run('Ubuntu', path, 1)
+            stop.assert_called_once_with(process)
             self.assertEqual(result['state'], 'timed-out')
             self.assertEqual(result['diagnostics'][0]['code'], 'transport-timeout')
-            self.assertEqual(result['artifacts'], [])
 
 
 if __name__ == '__main__':

@@ -848,6 +848,16 @@ public static partial class ScientificQualificationRecords
                     Add(capability, "L3", "sage.exact-suite", hash);
             }
         }
+        else if (runtimeId == "sage-wsl" && recipeId == "sage.reproduce-exact")
+        {
+            foreach (var capability in SageExactCases.Select(item => item.Capability).Distinct(StringComparer.Ordinal))
+            {
+                var hash = SageReproHash(directory, result, capability);
+                if (ScientificCapabilityRegistry.IsDeclared(runtimeId, capability) && hash != null)
+                    Add(capability, "L4", "sage.exact-reproducibility", hash,
+                        result["sageReproducibilityEvidence"]?["lowerQualification"]);
+            }
+        }
         else if (recipeId == "compile-link" && manifest["qualificationRecipes"] is JsonArray recipes)
         {
             var declaration = recipes.OfType<JsonObject>().FirstOrDefault(item => item["id"]?.GetValue<string>() == "compile-link"
@@ -1286,6 +1296,16 @@ public static partial class ScientificQualificationRecords
                     || record["evidenceSha256"]?.GetValue<string>() != SageExactHash(directory, sourceResult, capability))
                     throw new InvalidDataException("Sage exact qualification evidence has changed.");
             }
+            if (record["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility")
+            {
+                var sourceResult = JsonNode.Parse(result.GetRawText()) as JsonObject;
+                var capability = record["capabilityId"]?.GetValue<string>() ?? "";
+                if (record["level"]?.GetValue<string>() != "L4" || sourceResult == null
+                    || record["lowerQualification"]?.ToJsonString() != sourceResult["sageReproducibilityEvidence"]?["lowerQualification"]?.ToJsonString()
+                    || record["evidenceSha256"]?.GetValue<string>() != SageReproHash(directory, sourceResult, capability))
+                    throw new InvalidDataException("Sage reproducibility qualification evidence has changed.");
+                continue;
+            }
             if (record["level"]?.GetValue<string>() == "L4")
             {
                 var kind = runtimeId == "cgal-win-conda" ? "cgal" : runtimeId == "vtk-win-conda" ? "vtk"
@@ -1626,6 +1646,21 @@ public static partial class ScientificQualificationRecords
                 : level == "L8" ? "supporting L0-L7 qualification is no longer current"
                 : "supporting L0-L8 qualification is no longer current";
             if (!reasons.Any(item => item?.GetValue<string>() == reason)) reasons.Add(reason);
+            record["staleReasons"] = reasons;
+        }
+    }
+
+    public static void AssessSageL4Dependencies(JsonArray records, IReadOnlySet<string> currentL3Ids)
+    {
+        foreach (var record in records.OfType<JsonObject>().Where(item =>
+            item["level"]?.GetValue<string>() == "L4" && item["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility"))
+        {
+            if (record["lowerQualification"]?["records"] is JsonArray lower && lower.Count == 4
+                && lower.All(item => item?["recordId"]?.GetValue<string>() is { } id && currentL3Ids.Contains(id)))
+                continue;
+            record["status"] = "stale";
+            var reasons = record["staleReasons"] as JsonArray ?? new JsonArray();
+            reasons.Add("supporting Sage L3 qualification is no longer current");
             record["staleReasons"] = reasons;
         }
     }

@@ -198,9 +198,20 @@ public partial class Form1
                 Debug.WriteLine($"Skipping invalid Scientific qualification run: {exception.Message}");
             }
         }
-        // Sage L0/L3 records have no MATH3D consumer dependency. A portable Sage
-        // profile may therefore summarize without a configured native workspace.
-        if (wsl) return ScientificQualificationRecords.Summarize(runtimeId, runs);
+        // Sage L4 depends on the current managed L3 record for each exact capability.
+        if (wsl)
+        {
+            var currentL3 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
+                .Where(record => record["status"]?.GetValue<string>() == "current"
+                    && record["level"]?.GetValue<string>() == "L3"
+                    && record["evidenceId"]?.GetValue<string>() == "sage.exact-suite")
+                .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var run in runs)
+                if (run["qualifications"] is JsonArray records)
+                    ScientificQualificationRecords.AssessSageL4Dependencies(records, currentL3);
+            return ScientificQualificationRecords.Summarize(runtimeId, runs);
+        }
         var lowerIds = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
             .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() is "L0" or "L1" or "L2" or "L3" or "L4")
             .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
