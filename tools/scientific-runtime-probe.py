@@ -12,7 +12,7 @@ import time
 from urllib.parse import urlsplit, urlunsplit
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--kind', choices=['cgal', 'vtk', 'gmsh', 'python'], required=True)
+parser.add_argument('--kind', choices=['gmsh', 'python'], required=True)
 args = parser.parse_args()
 prefix = Path(sys.prefix)
 checks = []
@@ -70,22 +70,7 @@ if args.kind == 'python':
             raise ValueError('SciPy binary solve returned the wrong result or dtype.')
         return 'float64 SciPy solve [1,2]; ABI smoke only, not capability qualification'
     check('python.scipy-abi', 'NumPy / SciPy binary ABI smoke', abi_smoke)
-if args.kind == 'cgal':
-    check('cgal.python', 'CGAL Python bindings / Point_3',
-          lambda: str(importlib.import_module('CGAL.CGAL_Kernel').Point_3(1, 2, 3)))
-    include = prefix / 'Library' / 'include' / 'CGAL' / 'version.h'
-    config_candidates = [prefix / 'Library' / 'lib' / 'cmake' / 'CGAL' / 'CGALConfig.cmake']
-    sdk_version = versions.get('cgal-cpp')
-elif args.kind == 'vtk':
-    check('vtk.python', 'VTK Python bindings / version',
-          lambda: importlib.import_module('vtkmodules.vtkCommonCore').vtkVersion.GetVTKVersion())
-    check('vtk.polydata', 'vtkPolyData construction',
-          lambda: f"{importlib.import_module('vtkmodules.vtkCommonDataModel').vtkPolyData().GetNumberOfPoints()} points")
-    include_candidates = sorted((prefix / 'Library' / 'include').glob('vtk*/vtkVersion.h'))
-    include = include_candidates[0] if include_candidates else prefix / 'Library' / 'include' / 'vtkVersion.h'
-    config_candidates = sorted((prefix / 'Library' / 'lib' / 'cmake').glob('vtk*/vtk-config.cmake'))
-    sdk_version = versions.get('vtk-base', versions.get('vtk'))
-elif args.kind == 'gmsh':
+if args.kind == 'gmsh':
     check('gmsh.python', 'Gmsh Python binding / version',
           lambda: importlib.import_module('gmsh').__version__)
     include = prefix / 'Library' / 'include' / 'gmsh.h'
@@ -119,7 +104,7 @@ for name in ('cmake', 'ninja'):
     tools[name] = record
 
 result = {
-    'id': f'{args.kind}-win-conda', 'kind': args.kind, 'name': {'cgal': 'CGAL', 'vtk': 'VTK', 'gmsh': 'Gmsh', 'python': 'Python / SciPy'}[args.kind],
+    'id': f'{args.kind}-win-conda', 'kind': args.kind, 'name': {'gmsh': 'Gmsh', 'python': 'Python / SciPy'}[args.kind],
     'execution': 'windows-native', 'environmentRoot': str(prefix), 'executable': sys.executable,
     'version': sdk_version, 'state': 'failed' if any(item['state'] == 'failed' for item in checks) else 'partial',
     'pythonVersion': platform.python_version(), 'architecture': platform.machine(),

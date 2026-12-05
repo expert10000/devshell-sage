@@ -11,8 +11,8 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
 $RuntimeRoot = [System.IO.Path]::GetFullPath($RuntimeRoot)
 $probe = Join-Path $PSScriptRoot 'scientific-runtime-probe.py'
 $results = @()
-foreach ($kind in @('cgal', 'vtk', 'gmsh', 'python')) {
-    $prefix = Join-Path $RuntimeRoot $(if ($kind -in @('gmsh', 'python')) { 'devshell-scientific' } else { "devshell-$kind" })
+foreach ($kind in @('gmsh', 'python')) {
+    $prefix = Join-Path $RuntimeRoot 'devshell-scientific'
     $python = Join-Path $prefix 'python.exe'
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
         $results += [ordered]@{ id="$kind-win-conda"; kind=$kind; name=$(if ($kind -eq 'gmsh') { 'Gmsh' } elseif ($kind -eq 'python') { 'Python / SciPy' } else { $kind.ToUpperInvariant() }); execution='windows-native'; environmentRoot=$prefix; executable=$python; version=$null; state='missing'; packages=@(); checks=@(@{id="$kind.environment"; name='Local environment'; state='missing'; detail='Not installed'; durationMs=0}); validatedCapabilities=@() }

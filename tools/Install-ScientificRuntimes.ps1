@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
     [Parameter(Mandatory=$true)][string]$CondaExecutable,
-    [ValidateSet('cgal', 'vtk', 'gmsh', 'both', 'all')][string]$Kind = 'both',
+    [ValidateSet('gmsh')][string]$Kind = 'gmsh',
     [switch]$PublishToLauncher
 )
 $ErrorActionPreference = 'Stop'
@@ -11,12 +11,10 @@ $CondaExecutable = [System.IO.Path]::GetFullPath($CondaExecutable)
 if (-not (Test-Path -LiteralPath $WorkspaceRoot -PathType Container)) { throw 'Workspace root must already exist.' }
 if (-not (Test-Path -LiteralPath $CondaExecutable -PathType Leaf)) { throw 'Conda executable missing.' }
 $runtimeRoot = Join-Path $WorkspaceRoot '.conda'
-$kinds = if ($Kind -eq 'both') { @('cgal', 'vtk') } elseif ($Kind -eq 'all') { @('cgal', 'vtk', 'gmsh') } else { @($Kind) }
+$kinds = @($Kind)
 foreach ($runtimeKind in $kinds) {
-    $prefix = Join-Path $runtimeRoot $(if ($runtimeKind -eq 'gmsh') { 'devshell-scientific' } else { "devshell-$runtimeKind" })
+    $prefix = Join-Path $runtimeRoot 'devshell-scientific'
     $packages = switch ($runtimeKind) {
-        'cgal' { @('python=3.11', 'cgal', 'cgal-cpp', 'cmake', 'ninja', 'eigen', 'numpy', 'scipy') }
-        'vtk' { @('python=3.11', 'vtk', 'cmake', 'ninja', 'numpy', 'scipy') }
         'gmsh' { @('python=3.11', 'gmsh', 'python-gmsh', 'cmake', 'ninja', 'numpy', 'scipy', 'psutil') }
     }
     $exists = Test-Path -LiteralPath (Join-Path $prefix 'conda-meta/history') -PathType Leaf

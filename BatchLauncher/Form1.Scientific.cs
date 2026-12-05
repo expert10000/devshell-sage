@@ -215,6 +215,10 @@ public partial class Form1
         try
         {
             if(profileId.Length is 0 or >128)throw new InvalidOperationException("Select a workspace profile.");
+            if(runtimeId.Length>0) ScientificProviderRegistry.Get(runtimeId);
+            if(Regex.IsMatch(action, "^l[5-9]-", RegexOptions.CultureInvariant)
+                || action=="gmsh-volume-product-readiness")
+                ScientificProviderRegistry.RequireAction(runtimeId,action);
             if(!_scientificCloseHook){_scientificCloseHook=true;FormClosed+=(_,_)=>{_scientificLifetime.Cancel();foreach(var job in _scientificJobs.Values)if(job.State=="running")job.Cancellation.Cancel();};}
             if(action=="status")data=_scientificJobs.Values.Where(job=>job.ProfileId==profileId).Select(ScientificJobSnapshot).ToArray();
             else if(action=="history")
