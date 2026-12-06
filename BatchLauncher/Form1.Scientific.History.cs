@@ -168,6 +168,7 @@ public partial class Form1
         var wsl = runtimeId == "sage-wsl";
         var wslEvidence = wsl ? ScientificSageCurrentEvidence(90000) : null;
         var runs = new List<JsonObject>();
+        var runDirectories = new Dictionary<JsonObject, string>();
         foreach (var folder in new DirectoryInfo(root).EnumerateDirectories()
             .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$"))
             .OrderByDescending(item => item.LastWriteTimeUtc))
@@ -192,6 +193,7 @@ public partial class Form1
                         ScientificSageNotebookQualificationEnvironment(directory, result, environment));
                 }
                 runs.Add(run);
+                runDirectories.Add(run, directory);
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException
                 or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
@@ -221,8 +223,7 @@ public partial class Form1
                 if (run["qualifications"] is JsonArray records
                     && records.OfType<JsonObject>().Any(record => record["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
                 {
-                    var folder = Path.Combine(root, run["runId"]?.GetValue<string>() ?? "");
-                    var notebook = ScientificNotebookHistoryEvidence(folder);
+                    var notebook = ScientificNotebookHistoryEvidence(runDirectories[run]);
                     ScientificQualificationRecords.AssessSageL5Dependencies(records, currentL4,
                         notebook["state"]?.GetValue<string>());
                 }
