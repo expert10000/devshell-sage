@@ -1,6 +1,6 @@
 # SageMath and Jupyter focus
 
-Updated: 2026-12-05. Scientific mesh runtime expansion is paused. The signed six-capability release at `7f3ea09` remains historical evidence when source changes.
+Updated: 2026-12-06. Scientific mesh runtime expansion is paused. The signed six-capability release at `7f3ea09` remains historical evidence when source changes.
 
 ## Verified baseline
 
@@ -22,5 +22,6 @@ Updated: 2026-12-05. Scientific mesh runtime expansion is paused. The signed six
 11. **Candidate reproducibility gate — delivered and checked live.** Two separate Windows/WSL processes each run the twelve-case v2 suite. A cold verifier rechecks every request, result, source and runtime identity, independently verifies exact relations, and compares normalized results and rejection codes. The hash-sealed local record is source-pinned and reports candidate L4 only; it is not a managed L4 qualification or an authenticity signature. Run `pwsh -File tools/Run-Sage-Reproducibility-Acceptance.ps1` on the prepared host.
 12. **Managed candidate reproducibility — delivered in DevShell Sage.** The Sage Tests panel owns two fresh twelve-case suite processes, verifies their exact request/result relations and source/runtime identities, and saves a cold-verifiable record with Stop and History. The sealed local file remains candidate evidence and carries no authenticity signature.
 13. **Managed exact L4 qualification — delivered.** Reproduction now requires current managed L3 records for rational addition, polynomial factorization, matrix solving, and quadratic-field inspection. Each successful two-process run produces four L4 qualification records tied to those L3 record IDs. History rechecks the evidence and marks L4 stale when a supporting L3 is no longer current. This does not certify broker support or satisfy L5–L9 release gates.
+14. **Bounded rational consumer L5 — delivered.** A managed `rational.add` result for 1/3 + 1/6 enters the pinned Jupyter notebook. The notebook reconstructs exact 1/2, and the saved handoff links one current `math.rational.add` L4 qualification record. History cold-verifies the notebook and marks L5 stale or unknown when the notebook or supporting L4 is no longer current. Polynomial, matrix, and number-field L5 consumers are outside this gate.
 
 The existing Jupyter notebooks and Sage L3 records remain useful examples. They do not imply a qualified cross-product handoff.

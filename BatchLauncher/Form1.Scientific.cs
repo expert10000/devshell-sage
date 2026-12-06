@@ -237,7 +237,6 @@ public partial class Form1
             else if(action=="history-result")data=runtimeId=="sage-wsl"
                 ? await Task.Run(()=>ScientificHistoryResult(profileId,request.GetProperty("jobId").GetString()??""))
                 : ScientificHistoryResult(profileId,request.GetProperty("jobId").GetString()??"");
-            else if(action=="history-repair-math3d-handoff")data=ScientificCgalRepairHandoffStart(profileId,runtimeId,request.GetProperty("jobId").GetString()??"");
             else if(action=="history-drift-diagnose")data=runtimeId=="sage-wsl"
                 ? await Task.Run(()=>ScientificDriftDiagnosis(profileId,runtimeId,request.GetProperty("jobId").GetString()??""))
                 : ScientificDriftDiagnosis(profileId,runtimeId,request.GetProperty("jobId").GetString()??"");
@@ -279,20 +278,7 @@ public partial class Form1
             }
             else if(action=="lab-probe") {ScientificProviderRegistry.RequireAction(runtimeId,action);data=ScientificLabProbeStart(profileId,runtimeId);}
             else if(action=="l5-worker")data=ScientificL5Start(profileId,runtimeId);
-            else if(action=="l5-cgal-repair")data=ScientificCgalRepairL5Start(profileId,runtimeId);
             else if(action=="l5-cgal-orientation")data=ScientificL5OrientationStart(profileId,runtimeId);
-            else if(action=="l6-cgal-repair")data=ScientificCgalRepairL6Start(profileId,runtimeId);
-            else if(action=="l7-cgal-repair")data=ScientificCgalRepairL7Start(profileId,runtimeId);
-            else if(action=="l8-cgal-repair")data=ScientificCgalRepairL8Start(profileId,runtimeId);
-            else if(action=="l9-cgal-repair")data=ScientificCgalRepairL9Start(profileId,runtimeId);
-            else if(action is "l5-cgal-remesh" or "l6-cgal-remesh" or "l7-cgal-remesh" or "l8-cgal-remesh" or "l9-cgal-remesh")
-                data=ScientificCgalRemeshLevelStart(profileId,runtimeId,action[1]-'0');
-            else if(action is "l5-cgal-inspect" or "l6-cgal-inspect" or "l7-cgal-inspect" or "l8-cgal-inspect" or "l9-cgal-inspect")
-                data=ScientificCgalInspectLevelStart(profileId,runtimeId,action[1]-'0');
-            else if(action is "l5-cgal-orient" or "l6-cgal-orient" or "l7-cgal-orient" or "l8-cgal-orient" or "l9-cgal-orient")
-                data=ScientificCgalOrientationLevelStart(profileId,runtimeId,action[1]-'0');
-            else if(action is "l5-vtk-read" or "l6-vtk-read" or "l7-vtk-read" or "l8-vtk-read" or "l9-vtk-read")
-                data=ScientificVtkReadLevelStart(profileId,runtimeId,action[1]-'0');
             else if(action=="l6-reproduce")data=ScientificL6Start(profileId,runtimeId);
             else if(action=="l6-cgal-orientation")data=ScientificL6OrientationStart(profileId,runtimeId);
             else if(action=="l7-math3d-import")data=ScientificL7Start(profileId,runtimeId);
@@ -344,9 +330,7 @@ public partial class Form1
                     catch{_scientificGate.Release();throw;}
                 }
                 else if(action=="boolean-recipe")data=ScientificBooleanStart(profileId,runtimeId,request);
-                else if(action=="cgal-recipe")data=ScientificCgalStart(profileId,runtimeId,request);
                 else if(action=="run-matrix")data=ScientificMatrixStart(profileId,runtimeId);
-                else if(action=="vtk-rejections")data=ScientificVtkRejectionsStart(profileId,runtimeId);
                 else if(action=="real-mesh-suite")data=ScientificRealMeshStart(profileId,runtimeId,request);
                 else if(action is "math3d-integration" or "math3d-prepare-run")data=ScientificMath3DIntegrationStart(profileId,runtimeId,action=="math3d-prepare-run");
                 else throw new InvalidOperationException("Unknown Scientific action.");

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace BatchLauncher;
 
@@ -62,6 +64,48 @@ public partial class Form1
         if (result.RootElement.GetProperty("runId").GetString() != job.Id
             || result.RootElement.GetProperty("state").GetString() != "succeeded")
             throw new InvalidDataException("Notebook result identity or state is invalid.");
-        File.Copy(resultPath, Path.Combine(job.Directory, "results.json"));
+        var saved = JsonNode.Parse(File.ReadAllText(resultPath)) as JsonObject
+            ?? throw new InvalidDataException("Notebook evidence is not an object.");
+        var managedRoot = Path.GetFullPath(Path.Combine(ScientificDataRoot, "runs"));
+        var inputPath = Path.GetFullPath(sageResult);
+        var sourceFolder = Directory.GetParent(Directory.GetParent(inputPath)?.FullName ?? "")?.FullName;
+        if (saved["operation"]?.GetValue<string>() == "rational.add"
+            && sourceFolder != null && Regex.IsMatch(Path.GetFileName(sourceFolder), "^[0-9a-f]{32}$")
+            && string.Equals(Path.GetDirectoryName(sourceFolder), managedRoot, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(inputPath, Path.Combine(sourceFolder, "exact", "results.json"), StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var sourceRun = ScientificHistoryReadDirectory(job.ProfileId, Path.GetFileName(sourceFolder)).Result;
+                var current = ScientificQualificationSummary(job.ProfileId, job.RuntimeId)["currentRecords"] as JsonArray;
+                var lower = current?.OfType<JsonObject>().FirstOrDefault(item =>
+                    item["capabilityId"]?.GetValue<string>() == "math.rational.add"
+                    && item["level"]?.GetValue<string>() == "L4"
+                    && item["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility");
+                if (sourceRun.GetProperty("recipeId").GetString() == "sage.exact.v1"
+                    && sourceRun.GetProperty("operation").GetString() == "rational.add"
+                    && sourceRun.GetProperty("state").GetString() == "succeeded"
+                    && sourceRun.GetProperty("runId").GetString() == saved["sageRunId"]?.GetValue<string>()
+                    && lower?["recordId"]?.GetValue<string>() is { Length: 64 } recordId)
+                {
+                    saved["sageConsumerEvidence"] = new JsonObject
+                    {
+                        ["verdict"] = "verified-typed-handoff",
+                        ["sageRunId"] = saved["sageRunId"]?.GetValue<string>(),
+                        ["sageResultSha256"] = ScientificHash(inputPath),
+                        ["notebookRecordSha256"] = ScientificHash(resultPath),
+                        ["executedNotebookSha256"] = saved["hashes"]?["executed.ipynb"]?.GetValue<string>(),
+                        ["lowerQualification"] = new JsonObject { ["records"] = new JsonArray(
+                            new JsonObject { ["capabilityId"] = "math.rational.add", ["recordId"] = recordId }) }
+                    };
+                }
+            }
+            catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException
+                or JsonException or KeyNotFoundException)
+            {
+                Debug.WriteLine($"Sage L5 qualification unavailable: {error.Message}");
+            }
+        }
+        File.WriteAllText(Path.Combine(job.Directory, "results.json"), saved.ToJsonString(), new UTF8Encoding(false));
     }
 }

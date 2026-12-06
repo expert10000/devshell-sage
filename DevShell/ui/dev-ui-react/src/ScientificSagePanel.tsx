@@ -17,7 +17,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
   const job = native.jobs['sage-wsl']
   const running = job?.state === 'running'
   const exact = job?.recipeId === 'sage.exact.v1' ? job.result as unknown as { result?: unknown; diagnostics?: { code?: string; message?: string }[]; state?: string } | undefined : undefined
-  const handoff = job?.recipeId === 'sage.notebook-handoff' ? job.result as unknown as { result?: unknown; hashes?: Record<string, string>; sageRunId?: string; state?: string } | undefined : undefined
+  const handoff = job?.recipeId === 'sage.notebook-handoff' ? job.result as unknown as { result?: unknown; hashes?: Record<string, string>; sageRunId?: string; state?: string; sageConsumerEvidence?: { verdict?: string } } | undefined : undefined
   const reproduced = job?.recipeId === 'sage.reproduce-exact' ? job.result as unknown as { sageReproducibilityEvidence?: { verdict?: string; caseCount?: number; qualificationLevel?: string; recordSha256?: string } } | undefined : undefined
   const runExact = () => {
     try {
@@ -39,11 +39,11 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
       {inputError && <p role="alert">{inputError}</p>}
       {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.result != null && <pre>{JSON.stringify(exact.result, null, 2)}</pre>}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
       <h4>Execute in pinned Jupyter notebook</h4>
-      <p>The pinned handoff accepts the verified 1/3 + 1/6 rational fixture, bounded polynomial factors, or a unique rational matrix solution. It checks source and request hashes, reconstructs the exact result in one fixed notebook cell, and saves the executed notebook for cold verification.</p>
+      <p>The pinned handoff accepts the verified 1/3 + 1/6 rational fixture, bounded polynomial factors, or a unique rational matrix solution. It checks source and request hashes, reconstructs the exact result in one fixed notebook cell, and saves the executed notebook for cold verification. A managed rational result with current L4 evidence also earns a bounded L5 consumer record.</p>
       <label>Jupyter Python <input aria-label="Jupyter Python path" value={jupyterPython} onChange={event => setJupyterPython(event.target.value)} placeholder="Absolute path to Jupyter Python" /></label>
       <label>Sage result <input aria-label="Sage result path" value={sageResultPath || (job?.recipeId === 'sage.exact.v1' && job.state === 'succeeded' ? `${job.outputDirectory}\\exact\\results.json` : '')} onChange={event => setSageResultPath(event.target.value)} placeholder="Absolute path to a verified Sage result" /></label>
       <button type="button" disabled={native.pending || native.busy || !jupyterPython.trim()} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.notebook-handoff', parameters: { jupyterPython: jupyterPython.trim(), sageResultPath: sageResultPath.trim() || (job?.recipeId === 'sage.exact.v1' ? `${job.outputDirectory}\\exact\\results.json` : '') } })}>Run Sage → Jupyter handoff</button>
-      {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}</section>}
+      {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}{handoff.sageConsumerEvidence && <p role="status">Managed L5 rational consumer evidence saved. Check History for current status.</p>}</section>}
     </div>
     <p>Run an explicit installation check, exact factorization, or the fixed exact-algebra qualification suite. The suite checks rational arithmetic, polynomial factors, matrix solving, and Q(√2) prime splitting with expected rejections. A cold WSL start may take a minute.</p>
     <div className="scientific-runtime-header-actions">

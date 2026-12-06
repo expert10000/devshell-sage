@@ -218,4 +218,65 @@ public static partial class ScientificQualificationRecords
             return null;
         }
     }
+
+    private static string? SageConsumerHash(string directory, JsonObject result)
+    {
+        try
+        {
+            if (result["runtimeId"]?.GetValue<string>() != "sage-wsl"
+                || result["recipeId"]?.GetValue<string>() != "sage.notebook-handoff"
+                || result["state"]?.GetValue<string>() != "succeeded"
+                || result["sageConsumerEvidence"] is not JsonObject evidence
+                || evidence["verdict"]?.GetValue<string>() != "verified-typed-handoff"
+                || evidence["lowerQualification"]?["records"] is not JsonArray lower || lower.Count != 1
+                || lower[0]?["capabilityId"]?.GetValue<string>() != "math.rational.add"
+                || lower[0]?["recordId"]?.GetValue<string>() is not { Length: 64 }) return null;
+            var handoff = Path.Combine(directory, "handoff");
+            var recordPath = Path.Combine(handoff, "results.json");
+            var sealPath = recordPath + ".sha256";
+            if (!File.Exists(recordPath) || !File.Exists(sealPath)
+                || new FileInfo(recordPath).Length > 1048576 || new FileInfo(sealPath).Length > 128
+                || SageFileHash(recordPath) != evidence["notebookRecordSha256"]?.GetValue<string>()
+                || File.ReadAllText(sealPath).Trim() != SageFileHash(recordPath)) return null;
+            var record = JsonNode.Parse(File.ReadAllText(recordPath)) as JsonObject;
+            if (record?["kind"]?.GetValue<string>() != "sage.jupyter.typed-handoff.v1"
+                || record["operation"]?.GetValue<string>() != "rational.add"
+                || record["state"]?.GetValue<string>() != "succeeded"
+                || record["runId"]?.GetValue<string>() != result["runId"]?.GetValue<string>()
+                || record["sageRunId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+                || record["result"]?["type"]?.GetValue<string>() != "rational"
+                || record["result"]?["numerator"]?.GetValue<string>() != "1"
+                || record["result"]?["denominator"]?.GetValue<string>() != "2"
+                || record["hashes"]?["executed.ipynb"]?.GetValue<string>() != evidence["executedNotebookSha256"]?.GetValue<string>())
+                return null;
+            foreach (var name in new[] { "sage-result.json", "sage-request.json", "source.ipynb",
+                "executed.ipynb", "kernels/sage-handoff/kernel.json" })
+            {
+                var path = Path.Combine(handoff, name.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(path) || new FileInfo(path).Length > 2097152
+                    || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)
+                    || SageFileHash(path) != record["hashes"]?[name]?.GetValue<string>()) return null;
+            }
+            var copied = JsonNode.Parse(File.ReadAllText(Path.Combine(handoff, "sage-result.json"))) as JsonObject;
+            var requestPath = Path.Combine(handoff, "sage-request.json");
+            var request = JsonNode.Parse(File.ReadAllText(requestPath)) as JsonObject;
+            if (copied?["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+                || SageFileHash(Path.Combine(handoff, "sage-result.json")) != evidence["sageResultSha256"]?.GetValue<string>()
+                || copied?["provenance"]?["requestSha256"]?.GetValue<string>() != SageFileHash(requestPath)
+                || copied?["result"]?["sum"]?["numerator"]?.GetValue<string>() != "1"
+                || copied?["result"]?["sum"]?["denominator"]?.GetValue<string>() != "2"
+                || request?["operation"]?.GetValue<string>() != "rational.add"
+                || request?["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+                || request?["parameters"]?["left"]?["numerator"]?.GetValue<string>() != "1"
+                || request?["parameters"]?["left"]?["denominator"]?.GetValue<string>() != "3"
+                || request?["parameters"]?["right"]?["numerator"]?.GetValue<string>() != "1"
+                || request?["parameters"]?["right"]?["denominator"]?.GetValue<string>() != "6") return null;
+            return Digest(evidence.ToJsonString() + "|" + SageFileHash(recordPath));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }

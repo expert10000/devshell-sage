@@ -72,13 +72,23 @@ public partial class Form1
         {
             var assessed = ScientificQualificationRecords.Assess(
                 ScientificQualificationRecords.Verify(directory, result), sourceDrift, environmentDrift);
-            if (assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() is "L5" or "L6" or "L7" or "L8" or "L9"))
+            if (!wsl && assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() is "L5" or "L6" or "L7" or "L8" or "L9"))
             {
                 var summary = ScientificQualificationSummary(profileId, result.GetProperty("runtimeId").GetString() ?? "");
                 var current = summary["currentRecords"]?.AsArray().OfType<JsonObject>()
                     .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>()
                     .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
                 ScientificQualificationRecords.AssessL5Dependencies(assessed, current);
+            }
+            if (wsl && assessed.OfType<JsonObject>().Any(item => item["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
+            {
+                var summary = ScientificQualificationSummary(profileId, "sage-wsl");
+                var currentL4 = summary["currentRecords"]?.AsArray().OfType<JsonObject>()
+                    .Where(item => item["level"]?.GetValue<string>() == "L4")
+                    .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>()
+                    .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
+                ScientificQualificationRecords.AssessSageL5Dependencies(assessed, currentL4,
+                    ScientificNotebookHistoryEvidence(directory)["state"]?.GetValue<string>());
             }
             if (assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() == "L7"))
             {
@@ -94,28 +104,6 @@ public partial class Form1
                     ScientificCurrentMath3DProductSources(checkout), ScientificL6Digest(ScientificL9Contract()),
                     File.Exists(codec) ? ScientificHash(codec) : null,
                     ScientificCurrentMath3DVolumeSources(checkout), ScientificL6Digest(ScientificGmshVolumeL9Contract()));
-                ScientificQualificationRecords.AssessRepairL9Consumer(assessed,
-                    ScientificCurrentRepairProductSources(checkout),
-                    ScientificCurrentRepairProductContract());
-                ScientificQualificationRecords.AssessRemeshL9Consumer(assessed,
-                    ScientificCurrentRemeshProductSources(checkout));
-                var inspectImporter = Path.Combine(checkout, "renderer", "src", "mesh", "surfaceMesh.ts");
-                ScientificQualificationRecords.AssessInspectConsumers(assessed,
-                    File.Exists(inspectImporter) ? ScientificHash(inspectImporter) : null,
-                    ScientificCurrentCgalInspectProductSources(checkout));
-                ScientificQualificationRecords.AssessOrientationL7Consumer(assessed,
-                    File.Exists(Path.Combine(checkout, "renderer", "src", "mesh", "surfaceMesh.ts"))
-                        ? ScientificHash(Path.Combine(checkout, "renderer", "src", "mesh", "surfaceMesh.ts")) : null);
-                ScientificQualificationRecords.AssessOrientationL9Consumer(assessed,
-                    ScientificCurrentOrientationProductSources(checkout));
-            }
-            if (assessed.OfType<JsonObject>().Any(item => item["evidenceId"]?.GetValue<string>() is "l7.vtk-read" or "l9.vtk-read"))
-            {
-                var checkout = ScientificL7Checkout();
-                var importer = Path.Combine(checkout, "renderer", "src", "mesh", "surfaceMesh.ts");
-                ScientificQualificationRecords.AssessVtkReadConsumers(assessed,
-                    File.Exists(importer) ? ScientificHash(importer) : null,
-                    ScientificCurrentVtkReadProductSources(checkout));
             }
             view["qualifications"] = assessed;
         }
@@ -210,6 +198,21 @@ public partial class Form1
             foreach (var run in runs)
                 if (run["qualifications"] is JsonArray records)
                     ScientificQualificationRecords.AssessSageL4Dependencies(records, currentL3);
+            var currentL4 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
+                .Where(record => record["status"]?.GetValue<string>() == "current"
+                    && record["level"]?.GetValue<string>() == "L4"
+                    && record["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility")
+                .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var run in runs)
+                if (run["qualifications"] is JsonArray records
+                    && records.OfType<JsonObject>().Any(record => record["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
+                {
+                    var folder = Path.Combine(root, run["runId"]?.GetValue<string>() ?? "");
+                    var notebook = ScientificNotebookHistoryEvidence(folder);
+                    ScientificQualificationRecords.AssessSageL5Dependencies(records, currentL4,
+                        notebook["state"]?.GetValue<string>());
+                }
             return ScientificQualificationRecords.Summarize(runtimeId, runs);
         }
         var lowerIds = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
@@ -257,29 +260,6 @@ public partial class Form1
                 ScientificQualificationRecords.AssessL9Consumer(records, productSources, productContract, codecHash,
                     runtimeId == "gmsh-win-conda" ? ScientificCurrentMath3DVolumeSources(ScientificL7Checkout()) : null,
                     ScientificL6Digest(ScientificGmshVolumeL9Contract()));
-                ScientificQualificationRecords.AssessRepairL9Consumer(records,
-                    runtimeId == "cgal-win-conda" ? ScientificCurrentRepairProductSources(ScientificL7Checkout()) : null,
-                    runtimeId == "cgal-win-conda" ? ScientificCurrentRepairProductContract() : null);
-                ScientificQualificationRecords.AssessRemeshL9Consumer(records,
-                    runtimeId == "cgal-win-conda" ? ScientificCurrentRemeshProductSources(ScientificL7Checkout()) : null);
-                var inspectCheckout = ScientificL7Checkout();
-                var inspectImporter = Path.Combine(inspectCheckout, "renderer", "src", "mesh", "surfaceMesh.ts");
-                ScientificQualificationRecords.AssessInspectConsumers(records,
-                    runtimeId == "cgal-win-conda" && File.Exists(inspectImporter) ? ScientificHash(inspectImporter) : null,
-                    runtimeId == "cgal-win-conda" ? ScientificCurrentCgalInspectProductSources(inspectCheckout) : null);
-                ScientificQualificationRecords.AssessOrientationL7Consumer(records,
-                    runtimeId == "cgal-win-conda" && File.Exists(Path.Combine(ScientificL7Checkout(), "renderer", "src", "mesh", "surfaceMesh.ts"))
-                        ? ScientificHash(Path.Combine(ScientificL7Checkout(), "renderer", "src", "mesh", "surfaceMesh.ts")) : null);
-                ScientificQualificationRecords.AssessOrientationL9Consumer(records,
-                    runtimeId == "cgal-win-conda" ? ScientificCurrentOrientationProductSources(ScientificL7Checkout()) : null);
-                if (runtimeId == "vtk-win-conda")
-                {
-                    var checkout = ScientificL7Checkout();
-                    var importer = Path.Combine(checkout, "renderer", "src", "mesh", "surfaceMesh.ts");
-                    ScientificQualificationRecords.AssessVtkReadConsumers(records,
-                        File.Exists(importer) ? ScientificHash(importer) : null,
-                        ScientificCurrentVtkReadProductSources(checkout));
-                }
             }
         return ScientificQualificationRecords.Summarize(runtimeId, runs);
     }

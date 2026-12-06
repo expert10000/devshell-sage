@@ -858,6 +858,13 @@ public static partial class ScientificQualificationRecords
                         result["sageReproducibilityEvidence"]?["lowerQualification"]);
             }
         }
+        else if (runtimeId == "sage-wsl" && recipeId == "sage.notebook-handoff")
+        {
+            var hash = SageConsumerHash(directory, result);
+            if (hash != null && ScientificCapabilityRegistry.IsDeclared(runtimeId, "math.rational.add"))
+                Add("math.rational.add", "L5", "sage.jupyter-rational-consumer", hash,
+                    result["sageConsumerEvidence"]?["lowerQualification"]);
+        }
         else if (recipeId == "compile-link" && manifest["qualificationRecipes"] is JsonArray recipes)
         {
             var declaration = recipes.OfType<JsonObject>().FirstOrDefault(item => item["id"]?.GetValue<string>() == "compile-link"
@@ -1159,22 +1166,6 @@ public static partial class ScientificQualificationRecords
                 Add("mesh.orient", level, recipeId, hash, evidence?["lowerQualification"],
                     evidence?["consumerSourceSha256"]?.GetValue<string>());
         }
-        else if (runtimeId == "vtk-win-conda" && recipeId is ("l5.vtk-read" or "l6.vtk-read" or "l7.vtk-read" or "l8.vtk-read" or "l9.vtk-read")
-            && manifest["qualificationRecipes"] is JsonArray vtkReadRecipes)
-        {
-            var level = $"L{recipeId[1]}";
-            var declaration = vtkReadRecipes.OfType<JsonObject>().FirstOrDefault(item =>
-                item["id"]?.GetValue<string>() == recipeId
-                && item["readinessLevel"]?.GetValue<string>() == level
-                && item["capability"]?.GetValue<string>() == "mesh.read"
-                && (level == "L5" ? item["suiteId"]?.GetValue<string>() == "vtk-mesh-read-v4"
-                    : item["referenceRecipe"]?.GetValue<string>() == $"l{recipeId[1] - '1'}.vtk-read"));
-            var hash = VtkReadHash(directory, result, components!, level);
-            var evidence = result["vtkReadQualificationEvidence"];
-            if (declaration != null && hash != null)
-                Add("mesh.read", level, recipeId, hash, evidence?["lowerQualification"],
-                    evidence?["consumerSourceSha256"]?.GetValue<string>());
-        }
         else if (recipeId == "l9.math3d-product" && manifest["qualificationRecipes"] is JsonArray productRecipes)
         {
             var declaration = productRecipes.OfType<JsonObject>().FirstOrDefault(item =>
@@ -1306,6 +1297,17 @@ public static partial class ScientificQualificationRecords
                     throw new InvalidDataException("Sage reproducibility qualification evidence has changed.");
                 continue;
             }
+            if (record["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer")
+            {
+                var sourceResult = JsonNode.Parse(result.GetRawText()) as JsonObject;
+                if (record["level"]?.GetValue<string>() != "L5"
+                    || record["capabilityId"]?.GetValue<string>() != "math.rational.add"
+                    || sourceResult == null
+                    || record["lowerQualification"]?.ToJsonString() != sourceResult["sageConsumerEvidence"]?["lowerQualification"]?.ToJsonString()
+                    || record["evidenceSha256"]?.GetValue<string>() != SageConsumerHash(directory, sourceResult))
+                    throw new InvalidDataException("Sage rational notebook consumer evidence has changed.");
+                continue;
+            }
             if (record["level"]?.GetValue<string>() == "L4")
             {
                 var kind = runtimeId == "cgal-win-conda" ? "cgal" : runtimeId == "vtk-win-conda" ? "vtk"
@@ -1360,20 +1362,6 @@ public static partial class ScientificQualificationRecords
                     || record["evidenceSha256"]?.GetValue<string>() != OrientationHash(directory, sourceResult,
                         fingerprint!["components"]!.AsObject(), level))
                     throw new InvalidDataException("CGAL orientation v2 qualification evidence changed.");
-                continue;
-            }
-            if (remeshId is "l5.vtk-read" or "l6.vtk-read" or "l7.vtk-read" or "l8.vtk-read" or "l9.vtk-read")
-            {
-                var sourceResult = JsonNode.Parse(result.GetRawText()) as JsonObject;
-                var evidence = sourceResult?["vtkReadQualificationEvidence"];
-                var level = $"L{remeshId[1]}";
-                if (sourceResult == null || record["level"]?.GetValue<string>() != level
-                    || record["capabilityId"]?.GetValue<string>() != "mesh.read"
-                    || record["lowerQualification"]?.ToJsonString() != evidence?["lowerQualification"]?.ToJsonString()
-                    || record["consumerSourceSha256"]?.GetValue<string>() != evidence?["consumerSourceSha256"]?.GetValue<string>()
-                    || record["evidenceSha256"]?.GetValue<string>() != VtkReadHash(directory, sourceResult,
-                        fingerprint!["components"]!.AsObject(), level))
-                    throw new InvalidDataException("VTK read qualification evidence changed.");
                 continue;
             }
             if (record["level"]?.GetValue<string>() == "L5")
@@ -1661,6 +1649,23 @@ public static partial class ScientificQualificationRecords
             record["status"] = "stale";
             var reasons = record["staleReasons"] as JsonArray ?? new JsonArray();
             reasons.Add("supporting Sage L3 qualification is no longer current");
+            record["staleReasons"] = reasons;
+        }
+    }
+
+    public static void AssessSageL5Dependencies(JsonArray records, IReadOnlySet<string> currentL4Ids,
+        string? notebookState)
+    {
+        foreach (var record in records.OfType<JsonObject>().Where(item =>
+            item["level"]?.GetValue<string>() == "L5" && item["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
+        {
+            var lower = record["lowerQualification"]?["records"] as JsonArray;
+            if (lower is { Count: 1 } && lower[0]?["recordId"]?.GetValue<string>() is { } id
+                && currentL4Ids.Contains(id) && notebookState == "current") continue;
+            record["status"] = notebookState == "unknown" ? "unknown" : "stale";
+            var reasons = record["staleReasons"] as JsonArray ?? new JsonArray();
+            reasons.Add(notebookState == "current" ? "supporting Sage L4 qualification is no longer current"
+                : "saved Jupyter consumer verification is " + (notebookState ?? "unavailable"));
             record["staleReasons"] = reasons;
         }
     }
