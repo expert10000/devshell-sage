@@ -21,4 +21,4 @@ New evidence is saved in `%LOCALAPPDATA%\DevShellSage\evidence` by default, or i
 
 `DEVSHELL_SAGE_WSL_DISTRO` replaces `MATH3D_WSL_DISTRO`. The old variable is read only when the new setting and variable are absent, as a migration alias. Save the distribution in Setup to stop using the alias. `DEVSHELL_SAGE_EXECUTABLE` and `DEVSHELL_SAGE_JUPYTER_PYTHON` are optional initial defaults; Setup values take precedence.
 
-See the [boundary inventory](docs/sage-boundary-inventory.md) and [next-stage visualization plan](docs/sage-next-visualization.md). Source history: [expert10000/devshell-launcher](https://github.com/expert10000/devshell-launcher).
+See the [boundary inventory](docs/sage-boundary-inventory.md), [standalone roadmap](docs/standalone-sage-extension-roadmap.md), and [S3 result-view plan](docs/sage-next-visualization.md). Source history: [expert10000/devshell-launcher](https://github.com/expert10000/devshell-launcher).

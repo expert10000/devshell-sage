@@ -10,10 +10,9 @@ The app remains useful when MATH3D is absent. A missing WSL/Sage installation ha
 
 ## Current starting point
 
-- The separate Sage repo builds and runs. Its UI opens on SageMath Tests and provides typed `rational.add`, `polynomial.factor`, `matrix.solve`, and fixed `number-field.quadratic.inspect` operations, managed jobs, Stop, artifacts, and History.
-- The 12-case managed L3 suite and two-process L4 reproduction are implemented. The fixed `1/3 + 1/6 = 1/2` notebook consumer has a current managed L5 record in the local History at commit `ca0c1a9`. Other operations have no managed L5 consumer qualification.
-- The Sage exact localhost broker is a candidate transport limited to the fixed qualification cases. It has cancellation, hash checks, and restart recovery, but no qualified release or promotion bundle.
-- CGAL and VTK desktop providers have been removed. The copied launcher still contains Gmsh, Python, mesh UI, historical broker code, Math3D launch actions, and broad workspace features. This is the main obstacle to a small independent Sage app.
+- S1/S2 are delivered in the separate Sage repo at `272894f`. A fresh clone builds the frontend and .NET app without a MATH3D checkout or mesh toolchains. The UI provides four bounded exact operations, explicit setup checks, managed jobs, Stop, artifacts, and cold History.
+- The 12-case managed L3 suite and two-process L4 reproduction pass live. After an app restart, rational, polynomial, and matrix notebook consumers each show current managed L5. Quadratic-field inspection remains L4 until a specific consumer and fixture exist. Older Sage evidence remains readable with precise source-drift reasons.
+- The Sage exact localhost broker remains a candidate transport limited to fixed qualification cases. It has cancellation, hash checks, and restart recovery, but no qualified release or promotion bundle.
 
 ## Delivery order
 
@@ -35,7 +34,17 @@ The app remains useful when MATH3D is absent. A missing WSL/Sage installation ha
 
 **Exit:** All four desktop operations have typed positive and rejection checks; rational L5 remains current after restart; each added L5 has its own saved notebook, lower-level dependency, tamper check, and drift check. No operation receives L5 merely because its notebook ran.
 
-### S3. Package and qualify the standalone app
+### S3. Guided results, larger artifacts, and presentation
+
+1. Add a Sage prompt that helps users select an operation and enter bounded values. Show the resolved operation, typed parameters, expected output shape, and rejection before Run. A prompt may explain a request, but free text never becomes Sage/Python code or a notebook cell.
+2. Introduce a versioned output manifest for results too large for the current inline JSON view. Keep full outputs in immutable run artifacts with hashes and explicit size, row, and item limits. Show paged or virtualized previews; History verifies the full artifact before reopening it.
+3. Offer a table whenever the result has meaningful rows and columns. Preserve exact rational strings and provenance, with bounded sort/filter, copy, and CSV/TSV export. A table is a view of saved typed data, not a second calculation.
+4. Choose visuals from the result's semantics: a 2D polynomial plot for a pinned polynomial fixture; a 3D surface or point cloud only after a concrete Sage operation, bounded fixture, and verifier are defined. Do not show an empty 3D panel for current results that have no spatial meaning.
+5. Add a designed result board with captions, units, legible defaults, accessible colors, and responsive layout. A read-only presentation mode and export use the same verified tables and plots, with visible source/run identity and no implicit execution.
+
+**Exit:** A guided request produces only a valid version 1 exact request or a typed rejection. Large artifacts and their table/plot/presentation views reopen from History with checked hashes and exact values. Each 2D or 3D consumer has its own fixture, bounds, and cold verifier; these views do not inherit L3/L4/L5 merely by rendering. See the [S3 detail plan](sage-next-visualization.md).
+
+### S4. Package and qualify the standalone app
 
 1. Produce a versioned Windows package from a clean checkout with pinned .NET/npm dependencies and an artifact manifest. Document WSL/Sage and optional Jupyter prerequisites.
 2. Run CI for schema, worker, frontend, desktop build, cancellation, and saved-evidence verification. Run live Windows/WSL acceptance on the supported host for L3, L4, and each claimed L5 consumer.
@@ -44,7 +53,7 @@ The app remains useful when MATH3D is absent. A missing WSL/Sage installation ha
 
 **Exit:** A user can install, launch, and use Sage without DevShell Launcher or MATH3D. A release report identifies exact supported operations, fixtures, environment, package hash, and current qualification levels.
 
-### S4. Expose a local integration contract
+### S5. Expose a local integration contract
 
 1. Extract the Sage candidate broker profile from the historical mesh broker into a Sage-only local service. Keep a versioned discovery, submit, status, cancel, and artifact API; bind to loopback and use explicit process ownership and access control.
 2. Discovery returns operation ID, schema version, bounds, and status (`candidate` or qualified), with evidence IDs. Requests carry typed data, correlation ID, and timeout; responses carry typed results, diagnostic codes, source/runtime identity, and artifact hashes.
@@ -53,7 +62,7 @@ The app remains useful when MATH3D is absent. A missing WSL/Sage installation ha
 
 **Exit:** An independent test client completes and cold-verifies the four bounded operations through the installed local service. Candidate discovery stays candidate until its release gate is met.
 
-### S5. Add an optional MATH3D adapter
+### S6. Add an optional MATH3D adapter
 
 1. In MATH3D, add a small adapter against the published Sage contract, not against DevShell UI files or private run directories. Keep Sage integration opt-in and tolerate service absence.
 2. Map only requested exact capabilities and typed values. Show provenance and errors in MATH3D; never silently convert exact rationals to floating point or accept arbitrary Sage code.
@@ -64,4 +73,4 @@ The app remains useful when MATH3D is absent. A missing WSL/Sage installation ha
 
 ## Immediate next implementation batch
 
-Start S1 with a dependency inventory and a small deletion slice: remove the Gmsh/Python scientific runtime cards and actions, then build and open the Sage UI. Commit that slice before removing the historical mesh broker. This keeps failures attributable and leaves the current L5 record as a known baseline for the required requalification.
+Start S3 with the prompt and result-view selection contract. Use the existing polynomial fixture for the first table and 2D plot, then add a bounded artifact manifest and presentation board. Choose and pin a genuinely spatial 3D fixture before implementing its view. After each source or contract change, rerun the affected Sage qualifications and cold History checks before claiming any current level.

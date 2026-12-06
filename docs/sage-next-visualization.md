@@ -1,13 +1,38 @@
-# Next Sage stage: prompt, larger outputs, and plots
+# S3: Sage prompt, larger outputs, and result views
 
-The next stage should start after S1/S2 source and evidence qualification. It should keep the exact v1 operation package unchanged and add separately versioned contracts for presentation and larger artifacts.
+Updated: 2026-12-06. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md).
 
-## S3 proposal
+## 1. Guided Sage prompt
 
-1. **Typed Sage prompt.** Provide a form or constrained prompt that resolves to one of the four version 1 operations and displays the typed JSON before execution. Never pass free text to Sage, Python, a notebook cell, or a shell. Unsupported requests receive a clear rejection. This is a convenience layer over the existing contract, not a fifth mathematical operation.
-2. **Larger saved outputs.** Introduce a versioned result artifact manifest with explicit byte, row, and count limits. Stream bounded previews in the desktop and retain the full immutable artifact with a hash. History reopens and verifies the saved artifact before showing it. Keep current exact results small until this contract is qualified.
-3. **2D visualization.** Start with a concrete consumer such as the polynomial factorization already pinned in Sage/Jupyter. Define a finite rational sample grid, domain, and render limits. Save sample coordinates and a portable SVG or Canvas description with hashes; verify that samples correspond to the saved polynomial. Qualification belongs to this consumer only.
-4. **3D visualization.** Choose a specific Sage result and geometry fixture first. A surface or point cloud needs its own typed generation contract, finite coordinate bounds, vertex/triangle caps, camera defaults, and cold artifact verifier. A generic 3D panel without a mathematical source must not receive Sage qualification.
-5. **Optional Math3D integration.** After a standalone 3D fixture is qualified, add an adapter that imports the versioned artifact into Math3D. Keep this adapter in the integration repo so this Sage app continues to build alone.
+- Let a user describe a task in plain language or choose a guided form. Resolve it to one of the four registered operations and bounded typed parameters. Show an editable request preview, exact input limits, and the expected result shape before Run.
+- For an ambiguous or unsupported request, ask for a specific choice or return a typed rejection. Never send prompt text to Sage, Python, a notebook cell, or a shell. Only the reviewed version 1 request crosses the worker boundary.
+- Save the prompt, resolved request, and rejection or run ID as separate UI provenance. Editing the prompt cannot silently change a completed run.
 
-**Exit:** A fresh clone opens saved 2D and 3D artifacts with independently verified hashes and precise stale reasons. Prompt input cannot execute code. Larger output and visualization evidence are separate from Sage exact L3/L4 and notebook L5 records.
+## 2. Large outputs and tables
+
+- Define a versioned artifact manifest with content type, schema version, byte count, row/item count, SHA-256, source run ID, and preview policy. Enforce per-artifact and per-run limits before promotion into an immutable run directory.
+- Keep the desktop responsive with a bounded first preview, pagination or virtualization, progress, and explicit open/export actions. History validates the full saved artifact and manifest before rendering any preview. A changed, missing, or oversize artifact gets a precise state.
+- Choose a table for row-shaped results such as factors, matrix entries/solutions, and field splitting records. Preserve exact rational numerator/denominator strings; show units and labels where defined. Bound sort/filter and CSV/TSV export, and include the source run and artifact hash in exported metadata.
+- Keep the raw typed result available beside every designed view. Presentation formatting never rounds or replaces the exact source value.
+
+## 3. 2D and 3D when the result calls for them
+
+- Start 2D with the pinned polynomial result. Define a finite rational sample grid, domain, and point count. Save samples and an SVG/Canvas view with hashes; cold verification recomputes the sample relation to the saved polynomial. Add axes, labels, accessible colors, zoom, and a table of samples. A plot is optional for results better read as exact values or a table.
+- Start 3D only after selecting a concrete spatial Sage operation and fixture. Specify coordinate units, finite bounds, vertex/triangle or point caps, camera defaults, and a deterministic portable artifact. A cold verifier checks geometry against its typed source and hashes. The present four exact operations do not justify a general 3D panel or a 3D qualification claim.
+- Select a default view from the result schema: exact value, table, 2D plot, or 3D scene. Users can switch among applicable views without rerunning Sage. Unsupported views stay absent rather than displaying decorative geometry.
+
+## 4. Design and presentation
+
+- Build a result board that combines a short explanation, exact values, tables, plots, diagnostics, and provenance. Use clear hierarchy, captions, readable mathematics, keyboard access, and layouts that work in a narrow window and full screen.
+- Add a read-only presentation mode for a saved verified result. It hides editing controls, keeps qualification and stale reasons visible, and never starts a job on open.
+- Export a portable report with a versioned manifest and hashes for every included view. Start with deterministic HTML/SVG; add PDF or bitmap export only when rendering and cold-open checks are in place. Presentation and export are consumers of verified evidence, not new mathematical qualifications.
+
+## Delivery order and gates
+
+1. Prompt resolver and preview, with positive, ambiguous, unsupported, oversized, and executable-text rejection checks.
+2. Artifact manifest, paging, table rendering, and exact-value export. Test large but bounded outputs, cancellation, changed artifact, missing artifact, and cold reopen.
+3. Polynomial 2D consumer and designed result board; verify saved samples, plots, and table against one pinned source result.
+4. Read-only presentation and portable report from cold-verified artifacts.
+5. Select a spatial Sage fixture, then implement and qualify its bounded 3D consumer. Do not use the 3D view as a release gate before that fixture exists.
+
+**Exit:** A fresh clone can guide a bounded exact request, browse and export a large saved table, and reopen a verified 2D result and presentation. A 3D view ships only with its own source fixture, artifact bounds, and cold verifier. Prompt and view evidence remain separate from Sage exact L3/L4 and notebook L5 records.
