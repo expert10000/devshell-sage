@@ -1,5 +1,7 @@
 # DevShell Sage
 
+The [standalone Sage extension roadmap](docs/standalone-sage-extension-roadmap.md) tracks the Sage-only app, independent packaging, local service contract, and later optional MATH3D adapter.
+
 This repository starts from DevShell Launcher and focuses its opening screen on SageMath in WSL, exact mathematics tests, and the Sage-to-Jupyter handoff. CGAL and VTK are retired as desktop providers: their runtime manifests, installation probes, dedicated workers, fixtures, tests, and native desktop implementations are removed. Gmsh and Python remain; Gmsh actions that required a separate VTK environment are disabled. Shared mesh and historical broker code remains for the later mesh cleanup.
 
 ## Build and run on Windows

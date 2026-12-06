@@ -1,5 +1,7 @@
 # DevShell workspace roadmap
 
+For this dedicated repository's direction, use the [standalone Sage extension roadmap](docs/standalone-sage-extension-roadmap.md). The workspace roadmap below is inherited from DevShell Launcher.
+
 Current SageMath and Jupyter work is tracked in [docs/sage-jupyter-roadmap.md](docs/sage-jupyter-roadmap.md). Scientific mesh runtime expansion is paused after the signed `7f3ea09` release.
 
 Updated: 2026-10-28
