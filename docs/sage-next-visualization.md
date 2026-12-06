@@ -2,6 +2,14 @@
 
 Updated: 2026-12-06. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md).
 
+**Implementation status:** The first slice provides a terminal-style guided prompt with bounded typed preview, recent-entry recall/search/completion, exact result tables, a polynomial 2D preview with exact samples, and a read-only presentation view in Tests and History. It does not yet create a versioned large-artifact manifest or a separately qualified plot artifact. The current four operations have no spatial 3D result.
+
+## Interaction references
+
+- [Windows Terminal's command palette](https://learn.microsoft.com/en-us/windows/terminal/command-palette) suggests discoverable actions and keyboard access. The Sage prompt uses a small command vocabulary and previews its typed request before execution.
+- [MATLAB Command History](https://www.mathworks.com/help/matlab/ref/commandhistory.html) suggests recall and search across sessions; the [Live Editor](https://www.mathworks.com/help/matlab/matlab_prog/live-editor-introduction.html) suggests keeping output next to the input that produced it. Sage keeps saved run IDs and exact values visible in each result board.
+- Continue toward a searchable command palette, a scrollable stream of prompt/result cards, and pinned result boards after the artifact manifest can cold-verify larger outputs. Keep prompt history separate from run evidence so recalling text never implies that it ran.
+
 ## 1. Guided Sage prompt
 
 - Let a user describe a task in plain language or choose a guided form. Resolve it to one of the four registered operations and bounded typed parameters. Show an editable request preview, exact input limits, and the expected result shape before Run.

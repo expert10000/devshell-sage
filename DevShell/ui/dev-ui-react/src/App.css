@@ -3180,6 +3180,36 @@
 .scientific-history-image figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .scientific-history-image img { display: block; max-width: 100%; max-height: 600px; width: auto; height: auto; margin: auto; }
 
+.sage-eyebrow { color: var(--scientific-accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.sage-prompt, .sage-request-preview, .sage-result-board { margin: 18px 0; padding: 18px; border: 1px solid var(--scientific-border); border-radius: 14px; background: var(--scientific-panel); }
+.sage-prompt-heading, .sage-result-board-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.sage-prompt-heading h4, .sage-result-board-header h4 { margin: 3px 0; font-size: 19px; }
+.sage-prompt p, .sage-request-preview p, .sage-result-board figcaption { color: var(--scientific-muted); }
+.sage-prompt-line { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--scientific-border); border-radius: 10px; background: var(--scientific-control); }
+.sage-prompt-line > span { flex: none; color: var(--scientific-accent); font: 700 14px Consolas, monospace; }
+.sage-prompt-line input { flex: 1; min-width: 80px; padding: 7px; border: 0; outline: 0; background: transparent; color: var(--scientific-text); font: 14px Consolas, monospace; }
+.sage-prompt-line input:focus-visible { outline: 0; }
+.sage-prompt-examples, .sage-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sage-prompt-examples button { font: 12px Consolas, monospace; }
+.sage-prompt details { margin-top: 12px; }
+.sage-prompt details ul { max-height: 160px; overflow: auto; list-style: none; padding: 0; }
+.sage-prompt details li { margin: 4px 0; }
+.sage-prompt details li button { width: 100%; text-align: left; font-family: Consolas, monospace; }
+.sage-request-preview pre { max-height: 240px; overflow: auto; }
+.sage-result-board { position: relative; }
+.sage-result-board small { color: var(--scientific-muted); overflow-wrap: anywhere; }
+.sage-result-board.presenting { position: fixed; inset: 20px; z-index: 10000; margin: 0; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.8); }
+.sage-result-table { max-width: 100%; overflow: auto; margin: 16px 0; }
+.sage-result-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sage-result-table caption { text-align: left; font-weight: 700; margin-bottom: 8px; }
+.sage-result-table th, .sage-result-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--scientific-border); white-space: nowrap; }
+.sage-result-table th button { background: transparent; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; }
+.sage-result-pages { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.sage-plot { margin: 18px 0; }
+.sage-plot svg { width: 100%; max-width: 720px; height: auto; display: block; border-radius: 8px; }
+.sage-plot figcaption { margin-top: 8px; font-size: 12px; }
+@media (max-width: 620px) { .sage-prompt-line { flex-wrap: wrap; } .sage-prompt-line input { flex-basis: calc(100% - 60px); } .sage-prompt-line button { width: 100%; } .sage-result-board.presenting { inset: 0; border-radius: 0; } }
+
 .scientific-comparison-presets { margin: 14px 0 20px; padding: 16px; border: 1px solid var(--scientific-border); border-radius: 10px; background: rgba(100,130,140,.07); }
 .scientific-comparison-presets h4 { margin: 0 0 8px; }
 .scientific-comparison-preset-fields { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(130px, 1fr)); gap: 12px; margin: 14px 0; }

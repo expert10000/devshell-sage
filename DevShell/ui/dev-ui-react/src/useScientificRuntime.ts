@@ -10,6 +10,7 @@ export interface SageRunResult {
   runId: string
   runtimeId: 'sage-wsl'
   recipeId: string
+  operation?: string
   state: string
   result?: unknown
   diagnostics?: { code?: string; message?: string }[]

@@ -17,6 +17,8 @@ The app opens on **SageMath → Tests**. **Setup** stores the WSL distribution, 
 
 Four version 1 exact operations are accepted: rational addition, polynomial factorization, matrix solving, and the fixed Q(√2) splitting fixture. The shared [typed contract](contracts/sage_exact_v1/README.md) rejects executable text and bounds all inputs. L3 covers positive and rejection cases for each operation. L4 reproduces all cases in two independent runs. Managed L5 notebook consumers are available separately for rational, polynomial, and matrix results when their matching L4 qualification is current. The quadratic-field notebook consumer is deferred until a concrete use and fixture are defined.
 
+The first S3 slice adds a guided Sage prompt with command recall, completion, search, typed request preview, and explicit Run. Saved exact results open as exact tables in Tests and History; polynomial results also have a bounded 2D preview and exact sample table. Presentation and CSV/SVG exports are views of the saved result and carry no additional qualification. The versioned large-artifact manifest and spatial 3D consumer remain planned.
+
 New evidence is saved in `%LOCALAPPDATA%\DevShellSage\evidence` by default, or in the absolute root saved in Setup. Former Sage runs in `.scientific/runs` are opened read-only; `desktop-five` runs also appear under the new `sage-default` profile. Source or contract changes require fresh qualification.
 
 `DEVSHELL_SAGE_WSL_DISTRO` replaces `MATH3D_WSL_DISTRO`. The old variable is read only when the new setting and variable are absent, as a migration alias. Save the distribution in Setup to stop using the alias. `DEVSHELL_SAGE_EXECUTABLE` and `DEVSHELL_SAGE_JUPYTER_PYTHON` are optional initial defaults; Setup values take precedence.
