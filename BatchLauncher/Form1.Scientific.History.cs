@@ -7,6 +7,17 @@ namespace BatchLauncher;
 
 public partial class Form1
 {
+    private JsonObject ScientificSageNotebookQualificationEnvironment(string directory, JsonElement result,
+        JsonObject environment)
+    {
+        // This consumer runs under the pinned Jupyter interpreter, not inside WSL. Its cold
+        // verifier checks that interpreter, packages, sources and every saved evidence file.
+        if (result.GetProperty("recipeId").GetString() == "sage.notebook-handoff"
+            && ScientificNotebookHistoryEvidence(directory)["state"]?.GetValue<string>() == "current")
+            return new JsonObject { ["state"] = "current" };
+        return environment;
+    }
+
     private static (string Directory, JsonElement Result) ScientificHistoryReadDirectory(string profileId, string folderName)
     {
         if (!Regex.IsMatch(folderName, "^[0-9a-f]{32}$")) throw new InvalidOperationException("Invalid run folder.");
@@ -71,7 +82,8 @@ public partial class Form1
         if (result.TryGetProperty("qualificationSha256", out _))
         {
             var assessed = ScientificQualificationRecords.Assess(
-                ScientificQualificationRecords.Verify(directory, result), sourceDrift, environmentDrift);
+                ScientificQualificationRecords.Verify(directory, result), sourceDrift,
+                ScientificSageNotebookQualificationEnvironment(directory, result, environmentDrift));
             if (!wsl && assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() is "L5" or "L6" or "L7" or "L8" or "L9"))
             {
                 var summary = ScientificQualificationSummary(profileId, result.GetProperty("runtimeId").GetString() ?? "");
@@ -176,7 +188,8 @@ public partial class Form1
                         ScientificReportPath(), wsl ? Environment.GetEnvironmentVariable("MATH3D_WSL_DISTRO") ?? "Ubuntu" : null,
                         wslEvidence);
                     run["qualifications"] = ScientificQualificationRecords.Assess(
-                        ScientificQualificationRecords.Verify(directory, result), source, environment);
+                        ScientificQualificationRecords.Verify(directory, result), source,
+                        ScientificSageNotebookQualificationEnvironment(directory, result, environment));
                 }
                 runs.Add(run);
             }

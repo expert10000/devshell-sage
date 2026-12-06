@@ -790,7 +790,10 @@ public static partial class ScientificQualificationRecords
         var environment = components?["environment"];
         var packagesRecorded = environment?["condaPackageRecords"]?["state"]?.GetValue<string>() == "recorded"
             || environment?["systemPackageRecords"]?["state"]?.GetValue<string>() == "recorded";
-        if (!packagesRecorded || components?["worker"]?["executedFiles"] is not JsonArray workers || workers.Count == 0)
+        var notebookConsumerHash = result["recipeId"]?.GetValue<string>() == "sage.notebook-handoff"
+            ? SageConsumerHash(directory, result) : null;
+        if ((!packagesRecorded && notebookConsumerHash == null)
+            || components?["worker"]?["executedFiles"] is not JsonArray workers || workers.Count == 0)
             return null;
         var records = new List<JsonObject>();
         void Add(string capability, string level, string evidence, string? evidenceHash = null, JsonNode? lower = null,
@@ -805,7 +808,7 @@ public static partial class ScientificQualificationRecords
                 contract, evidenceHash, lower, consumerSourceSha256, consumerContractSha256,
                 consumerEnvironmentSha256, consumerCodecSha256));
         }
-        Add("runtime.inventory", "L0", "fingerprint.environment");
+        if (packagesRecorded) Add("runtime.inventory", "L0", "fingerprint.environment");
         var recipeId = result["recipeId"]?.GetValue<string>();
         if (recipeId == "lab.probe" && result["probeResults"] is JsonArray probeResults
             && manifest["probes"] is JsonArray declared)
@@ -860,9 +863,8 @@ public static partial class ScientificQualificationRecords
         }
         else if (runtimeId == "sage-wsl" && recipeId == "sage.notebook-handoff")
         {
-            var hash = SageConsumerHash(directory, result);
-            if (hash != null && ScientificCapabilityRegistry.IsDeclared(runtimeId, "math.rational.add"))
-                Add("math.rational.add", "L5", "sage.jupyter-rational-consumer", hash,
+            if (notebookConsumerHash != null && ScientificCapabilityRegistry.IsDeclared(runtimeId, "math.rational.add"))
+                Add("math.rational.add", "L5", "sage.jupyter-rational-consumer", notebookConsumerHash,
                     result["sageConsumerEvidence"]?["lowerQualification"]);
         }
         else if (recipeId == "compile-link" && manifest["qualificationRecipes"] is JsonArray recipes)
