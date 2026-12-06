@@ -17,7 +17,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
   const [operation, setOperation] = useState<SageOperation>('rational.add')
   const [parameters, setParameters] = useState(examples['rational.add'])
   const [inputError, setInputError] = useState('')
-  const [promptDescription, setPromptDescription] = useState('')
+  const [lastCommand, setLastCommand] = useState('')
   const [jupyterPython, setJupyterPython] = useState('')
   const [sageResultPath, setSageResultPath] = useState('')
   const job = native.jobs['sage-wsl']
@@ -30,6 +30,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
       if (parameters.length > 8192) throw new Error('Parameters exceed the 8 KiB limit.')
       const value = parseSageParameters(operation, JSON.parse(parameters))
       setInputError('')
+      setLastCommand(operation + ' · typed request')
       native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.exact.v1', operation, parameters: value })
     } catch (error) { setInputError(error instanceof Error ? error.message : 'Invalid parameters.') }
   }
@@ -40,24 +41,44 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
     } catch (error) { return { value: null, error: error instanceof Error ? error.message : 'Invalid typed parameters.' } }
   })()
   return <section className="scientific-lab-probe" aria-label="SageMath WSL checks">
-    <h3>SageMath on WSL Ubuntu</h3>
-    <div className="scientific-lab-probe" aria-label="Bounded Sage exact result panel">
-      <h4>Exact calculation</h4>
-      <p>Choose a versioned operation. Integer and rational values are typed data; expressions and code are not accepted. The fixed field case covers only Q(√2) and primes 2, 3, 7.</p>
-      <SagePromptInput onResolve={request => { setOperation(request.operation); setParameters(JSON.stringify(request.parameters, null, 2)); setPromptDescription(request.description); setInputError('') }} onError={setInputError} />
-      <div className="sage-request-preview" aria-label="Reviewed Sage request"><span className="sage-eyebrow">REQUEST PREVIEW · VERSION 1</span><h4>{operation}</h4><p>{promptDescription || 'Choose a command or edit the bounded fields below.'}</p><p><strong>Expected output:</strong> {sageOutputShapes[operation]}</p><pre>{JSON.stringify({ schemaVersion: 1, runtimeId: 'sage-wsl', recipeId: 'sage.exact.v1', operation, parameters: reviewed.value }, null, 2)}</pre>{reviewed.error && <p role="alert">{reviewed.error}</p>}</div>
-      <label>Operation <select value={operation} onChange={event => { const selected = event.target.value as SageOperation; setOperation(selected); setParameters(examples[selected]); setPromptDescription(''); setInputError('') }}>{sageOperations.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
-      <label>Typed parameters <textarea aria-label="Sage typed parameters" rows={5} value={parameters} onChange={event => setParameters(event.target.value)} /></label>
-      <button type="button" disabled={native.pending || native.busy || !reviewed.value} onClick={runExact}>Run exact calculation</button>
-      {inputError && <p role="alert">{inputError}</p>}
-      {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.state === 'succeeded' && exact.result != null && <SageResultBoard operation={exact.operation ?? operation} value={exact.result} runId={exact.runId} />}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
+    <h3>SageMath command workbench</h3>
+    <p>Exact commands run in Ubuntu WSL. The prompt resolves input to one of four typed operations and keeps output beside the command.</p>
+    <div className="sage-command-workbench" aria-label="Sage command workbench">
+      <div className="sage-command-side">
+        <SagePromptInput busy={native.pending || native.busy} onExecute={(request, command) => {
+          setOperation(request.operation)
+          setParameters(JSON.stringify(request.parameters, null, 2))
+          setLastCommand(command)
+          setInputError('')
+          native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.exact.v1', operation: request.operation, parameters: request.parameters })
+        }} onError={setInputError} />
+        <details className="sage-advanced-request"><summary>Advanced typed request</summary>
+          <p>Use the exact version 1 JSON contract directly. Inputs stay bounded and are validated before execution.</p>
+          <label>Operation <select value={operation} onChange={event => { const selected = event.target.value as SageOperation; setOperation(selected); setParameters(examples[selected]); setInputError('') }}>{sageOperations.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
+          <label>Typed parameters <textarea aria-label="Sage typed parameters" rows={7} value={parameters} onChange={event => setParameters(event.target.value)} /></label>
+          <p><strong>Expected output:</strong> {sageOutputShapes[operation]}</p>
+          {reviewed.error && <p role="alert">{reviewed.error}</p>}
+          <button type="button" disabled={native.pending || native.busy || !reviewed.value} onClick={runExact}>Run exact calculation</button>
+        </details>
+      </div>
+      <section className="sage-command-output" aria-label="Sage command output">
+        <header><span className="sage-eyebrow">LIVE OUTPUT</span><h4>{job ? job.recipeId : 'Ready for a command'}</h4>{lastCommand && <code>{lastCommand}</code>}</header>
+        {inputError && <p role="alert" className="sage-output-error">{inputError}</p>}
+        {!job && <div className="sage-output-empty"><strong>Results appear here</strong><p>Try <code>2+2</code> and press Enter. Sage will show the exact value, a table when useful, and a plot only when the result has a defined 2D view.</p></div>}
+        {job?.state === 'running' && <p role="status">Running {job.recipeId} · {job.stage ?? 'starting'}…</p>}
+        {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.state === 'succeeded' && exact.result != null && <SageResultBoard operation={exact.operation ?? operation} value={exact.result} runId={exact.runId} />}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
+        {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}{handoff.sageConsumerEvidence && <p role="status">Managed L5 consumer evidence saved. See History for current status.</p>}</section>}
+        {job?.error && <p role="alert">{job.error}</p>}
+        {job?.log && <details><summary>Full command log</summary><pre aria-label="SageMath test log">{job.log}</pre></details>}
+      </section>
+    </div>
+    <section className="sage-notebook-actions" aria-label="Pinned notebook handoff">
       <h4>Execute in pinned Jupyter notebook</h4>
       <p>The pinned handoff accepts the verified rational fixture, bounded polynomial factors, or a unique rational matrix solution. It checks source and request hashes, reconstructs the result in one fixed notebook cell, and saves the notebook for cold verification. Each managed result needs its matching current L4 qualification before it earns L5.</p>
       <label>Jupyter Python <input aria-label="Jupyter Python path" value={jupyterPython} onChange={event => setJupyterPython(event.target.value)} placeholder="Saved Setup path, or absolute Python path" /></label>
       <label>Sage result <input aria-label="Sage result path" value={sageResultPath || (job?.recipeId === 'sage.exact.v1' && job.state === 'succeeded' ? `${job.outputDirectory}\\exact\\results.json` : '')} onChange={event => setSageResultPath(event.target.value)} placeholder="Absolute path to a verified Sage result" /></label>
       <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.notebook-handoff', parameters: { jupyterPython: jupyterPython.trim(), sageResultPath: sageResultPath.trim() || (job?.recipeId === 'sage.exact.v1' ? `${job.outputDirectory}\\exact\\results.json` : '') } })}>Run Sage → Jupyter handoff</button>
-      {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}{handoff.sageConsumerEvidence && <p role="status">Managed L5 consumer evidence saved for this operation. Check History for current status.</p>}</section>}
-    </div>
+    </section>
     <p>Run an explicit installation check, exact factorization, or the fixed exact-algebra qualification suite. The suite checks rational arithmetic, polynomial factors, matrix solving, and Q(√2) prime splitting with expected rejections. A cold WSL start may take a minute.</p>
     <div className="scientific-runtime-header-actions">
       <button type="button" disabled={native.pending || native.busy} onClick={() => native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.version' })}>Check Sage installation</button>
@@ -67,10 +88,6 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
       <button type="button" disabled={!running} onClick={() => native.send('sage-wsl', 'stop', { jobId: job?.jobId })}>Stop</button>
     </div>
     {reproduced?.sageReproducibilityEvidence && <p role="status">{reproduced.sageReproducibilityEvidence.verdict} / {reproduced.sageReproducibilityEvidence.caseCount} cases / {reproduced.sageReproducibilityEvidence.qualificationLevel}. Saved record SHA-256: <code>{reproduced.sageReproducibilityEvidence.recordSha256}</code></p>}
-    {job && <><p role="status">{job.recipeId}: {job.state} / {job.stage ?? 'queued'} / {Math.round(job.durationMs / 1000)} s</p>
-      {job.error && <p role="alert">{job.error}</p>}
-      <pre aria-label="SageMath test log">{job.log || 'Waiting for WSL output…'}</pre>
-      {job.state !== 'running' && <button type="button" onClick={() => native.send('', 'history')}>Load test history</button>}
-    </>}
+    {job && <p role="status">{job.recipeId}: {job.state} / {job.stage ?? 'queued'} / {Math.round(job.durationMs / 1000)} s</p>}
   </section>
 }

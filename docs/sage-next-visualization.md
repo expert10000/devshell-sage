@@ -2,7 +2,7 @@
 
 Updated: 2026-12-06. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md).
 
-**Implementation status:** The first slice provides a terminal-style guided prompt with bounded typed preview, recent-entry recall/search/completion, exact result tables, a polynomial 2D preview with exact samples, and a read-only presentation view in Tests and History. It does not yet create a versioned large-artifact manifest or a separately qualified plot artifact. The current four operations have no spatial 3D result.
+**Implementation status:** The first slice provides a large command workbench. Its prompt shows a live bounded typed preview, Enter/Run executes the resolved request, and the adjacent output pane shows status, a prominent exact answer, tables, and a polynomial 2D preview with exact samples. Recent-command recall/search/completion and read-only presentation remain available. History scrolls to the selected saved result. This slice does not yet create a versioned large-artifact manifest or a separately qualified plot artifact. The current four operations have no spatial 3D result.
 
 ## Interaction references
 

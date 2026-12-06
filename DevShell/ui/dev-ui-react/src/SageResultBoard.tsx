@@ -81,6 +81,10 @@ export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved
   const svg = useRef<SVGSVGElement>(null)
   const data = object(value) ? value : {}
   const table = tableFor(operation, data)
+  const answer = operation === 'rational.add' && exact(data.sum) ? print(data.sum)
+    : operation === 'matrix.solve' && Array.isArray(data.solution) ? `[${data.solution.map(print).join(', ')}]`
+    : operation === 'polynomial.factor' && Array.isArray(data.factors) ? `${data.factors.length} exact factors`
+    : operation === 'number-field.quadratic.inspect' ? `discriminant ${String(data.discriminant ?? '—')}` : ''
   const sampleState = (() => {
     if (operation !== 'polynomial.factor') return { samples: [] as Sample[], error: '' }
     try { return { samples: samplesFor(data), error: '' } }
@@ -110,6 +114,7 @@ export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved
     }}>Export CSV</button>}{samples.length > 0 && <button type="button" onClick={() => {
       if (svg.current) saveText(`sage-plot-${runId.slice(0, 12)}.svg`, 'image/svg+xml', new XMLSerializer().serializeToString(svg.current))
     }}>Export SVG</button>}</div></header>
+    {answer && <div className="sage-result-highlight"><span className="sage-eyebrow">ANSWER</span><strong>{answer}</strong></div>}
     {table && <div className="sage-result-table"><table><caption>{table.caption}</caption><thead><tr>{table.columns.map((column, index) => <th key={column}><button type="button" onClick={() => { setSortColumn(index); setDescending(sortColumn === index && !descending); setPage(0) }}>{column}{sortColumn === index ? (descending ? ' ↓' : ' ↑') : ''}</button></th>)}</tr></thead><tbody>{shown.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody></table>{pages > 1 && <div className="sage-result-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page + 1} of {pages}</span><button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button></div>}</div>}
     {samples.length > 0 && <figure className="sage-plot"><svg ref={svg} xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Polynomial sampled from exact coefficients" viewBox="0 0 600 280"><rect width="600" height="280" fill="#111c2c"/><path d="M40 40 V240" stroke="#8296aa" fill="none"/>{zeroInRange && <path d={`M40 ${zeroY} H560`} stroke="#8296aa" fill="none"/>}<path d="M300 40 V240" stroke="#41546a" fill="none"/><polyline points={samples.map(point).join(' ')} fill="none" stroke="#55d6c2" strokeWidth="3" strokeLinejoin="round"/><text x="545" y="260" fill="#e6edf5">x</text><text x="14" y="35" fill="#e6edf5">y</text>{zeroInRange && <text x="13" y={zeroY - 5} fill="#e6edf5">0</text>}</svg><figcaption>2D preview from 33 exact rational samples, x = −4…4. The horizontal axis marks y = 0 when it is in range. The plot is a view of this result, not a new qualification.</figcaption><details><summary>Exact sample table</summary><div className="sage-result-table"><table><thead><tr><th>x</th><th>f(x)</th></tr></thead><tbody>{samples.map(item => <tr key={item.x}><td>{item.x}</td><td>{item.y}</td></tr>)}</tbody></table></div></details></figure>}
     {sampleState.error && <p role="status">2D view unavailable: {sampleState.error}</p>}

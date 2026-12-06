@@ -3189,6 +3189,35 @@
 .sage-prompt-line > span { flex: none; color: var(--scientific-accent); font: 700 14px Consolas, monospace; }
 .sage-prompt-line input { flex: 1; min-width: 80px; padding: 7px; border: 0; outline: 0; background: transparent; color: var(--scientific-text); font: 14px Consolas, monospace; }
 .sage-prompt-line input:focus-visible { outline: 0; }
+.sage-command-workbench { display: grid; grid-template-columns: minmax(320px, 42%) minmax(0, 1fr); gap: 18px; align-items: stretch; min-height: 650px; margin: 22px 0; }
+.sage-command-side { min-width: 0; display: flex; flex-direction: column; }
+.sage-command-side .sage-prompt { margin: 0; min-height: 550px; }
+.sage-prompt-line { align-items: flex-start; min-height: 165px; }
+.sage-prompt-line textarea { flex: 1; width: 100%; min-width: 0; min-height: 145px; padding: 5px 0; border: 0; outline: 0; resize: vertical; background: transparent; color: var(--scientific-text); font: 15px/1.5 Consolas, monospace; }
+.sage-prompt-line textarea:focus-visible { outline: 0; }
+.sage-prompt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
+.sage-prompt-toolbar > span { color: var(--scientific-muted); font-size: 12px; }
+.sage-prompt-toolbar .sage-run-command { padding: 10px 15px; border-color: var(--scientific-accent); background: var(--scientific-selected); font-weight: 700; }
+.sage-run-command span { margin-left: 12px; opacity: .7; font: 11px Consolas, monospace; }
+.sage-prompt-preview { min-height: 160px; padding: 12px; border: 1px solid var(--scientific-border); border-radius: 9px; background: var(--scientific-control); }
+.sage-prompt-preview strong { display: block; margin-top: 8px; }
+.sage-prompt-preview p { margin: 6px 0; font-size: 12px; }
+.sage-prompt-preview pre { max-height: 180px; overflow: auto; margin: 8px 0; }
+.sage-command-output { min-width: 0; min-height: 650px; max-height: 78vh; overflow: auto; padding: 20px; border: 1px solid var(--scientific-border); border-radius: 14px; background: var(--scientific-panel); }
+.sage-command-output > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; border-bottom: 1px solid var(--scientific-border); padding-bottom: 12px; margin-bottom: 16px; }
+.sage-command-output > header h4 { flex-basis: 100%; margin: 0; font-size: 20px; }
+.sage-command-output > header code { max-width: 100%; overflow-wrap: anywhere; color: var(--scientific-muted); }
+.sage-command-output .sage-result-board { margin: 16px 0; padding: 0; border: 0; }
+.sage-output-empty { display: grid; align-content: center; min-height: 400px; padding: 24px; border: 1px dashed var(--scientific-border); border-radius: 12px; color: var(--scientific-muted); }
+.sage-output-empty strong { color: var(--scientific-text); font-size: 22px; }
+.sage-output-error { padding: 10px 12px; border: 1px solid #d87b7b; border-radius: 8px; }
+.sage-advanced-request, .sage-notebook-actions { margin-top: 16px; padding: 16px; border: 1px solid var(--scientific-border); border-radius: 12px; background: var(--scientific-panel); }
+.sage-advanced-request summary { cursor: pointer; font-weight: 700; }
+.sage-advanced-request label { display: grid; gap: 5px; margin: 12px 0; }
+.sage-advanced-request :is(select, textarea) { width: 100%; padding: 8px; color: var(--scientific-text); background: var(--scientific-control); border: 1px solid var(--scientific-border); border-radius: 8px; }
+.sage-notebook-actions label { display: grid; gap: 5px; margin: 10px 0; }
+.sage-notebook-actions input { width: 100%; padding: 8px; color: var(--scientific-text); background: var(--scientific-control); border: 1px solid var(--scientific-border); border-radius: 8px; }
+@container (max-width: 780px) { .sage-command-workbench { grid-template-columns: 1fr; } .sage-command-output { min-height: 440px; max-height: none; } }
 .sage-prompt-examples, .sage-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sage-prompt-examples button { font: 12px Consolas, monospace; }
 .sage-prompt details { margin-top: 12px; }
@@ -3198,6 +3227,9 @@
 .sage-request-preview pre { max-height: 240px; overflow: auto; }
 .sage-result-board { position: relative; }
 .sage-result-board small { color: var(--scientific-muted); overflow-wrap: anywhere; }
+.sage-result-highlight { display: grid; gap: 5px; margin: 18px 0; padding: 18px; border-left: 4px solid var(--scientific-accent); border-radius: 8px; background: var(--scientific-selected); }
+.sage-result-highlight strong { font-size: clamp(24px, 3vw, 42px); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scientific-history-result { scroll-margin-top: 85px; }
 .sage-result-board.presenting { position: fixed; inset: 20px; z-index: 10000; margin: 0; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.8); }
 .sage-result-table { max-width: 100%; overflow: auto; margin: 16px 0; }
 .sage-result-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
