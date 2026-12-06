@@ -62,6 +62,21 @@ class SageWorkerContractChecks(unittest.TestCase):
             result = json.loads((directory / 'results.json').read_text(encoding='utf-8'))
             self.assertEqual(result['diagnostics'][0]['code'], 'invalid-run-id')
 
+    def test_invalid_parameters_preserve_request_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            path = request(directory, 'rational.add',
+                           {'left': exact(1, 0), 'right': exact(2)})
+            expected = json.loads(path.read_text(encoding='utf-8'))
+            process = subprocess.run([sys.executable, str(WORKER), '--request', str(path)],
+                                     capture_output=True, text=True, timeout=10)
+            self.assertEqual(process.returncode, 2, process.stderr)
+            result = json.loads((directory / 'results.json').read_text(encoding='utf-8'))
+            self.assertEqual(result['state'], 'failed')
+            self.assertEqual(result['diagnostics'][0]['code'], 'zero-denominator')
+            self.assertEqual(result['runId'], expected['runId'])
+            self.assertEqual(result['operation'], expected['operation'])
+
     def test_real_sage_round_trips(self):
         probe = subprocess.run([sys.executable, str(ADAPTER), 'probe'], capture_output=True,
                                text=True, timeout=115)

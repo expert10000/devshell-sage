@@ -15,7 +15,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from contracts.sage_exact_v1 import (OPERATIONS, RECIPE, RUNTIME, RequestError,
                                      bounded_list, integer, rational as contract_rational,
-                                     validate_request)
+                                     validate_parameters, validate_request)
 
 def rational(value, QQ):
     value = contract_rational(value)
@@ -160,6 +160,7 @@ def main():
     request = {}
     try:
         request = validate(request_path)
+        validate_parameters(request['operation'], request.get('parameters'))
         value, versions = compute(request)
         state, exit_code, diagnostics = 'succeeded', 0, []
     except RequestError as error:

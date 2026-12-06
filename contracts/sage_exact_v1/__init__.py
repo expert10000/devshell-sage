@@ -103,5 +103,4 @@ def validate_request(request: object, request_path: Path) -> dict:
         raise RequestError('invalid-workdir', 'workingDirectory must be the request directory.')
     if 'timeoutSeconds' in request and (type(request['timeoutSeconds']) is not int or not 1 <= request['timeoutSeconds'] <= 300):
         raise RequestError('invalid-timeout', 'timeoutSeconds must be 1 to 300.')
-    validate_parameters(request['operation'], request.get('parameters'))
     return request
