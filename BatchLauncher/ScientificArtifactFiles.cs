@@ -6,22 +6,12 @@ namespace BatchLauncher;
 
 internal static class ScientificArtifactFiles
 {
-    internal static readonly string[] MeshExtensions = { ".obj", ".stl", ".ply", ".vtp", ".m3dm" };
     internal const long MaxArtifactBytes = 64 * 1024 * 1024;
-
-    internal static string[] SmokeOutputs(string runtimeId, string recipeId) => (runtimeId, recipeId) switch
-    {
-        ("vtk-win-conda", "run") => new[] { "sphere.vtp" },
-        ("vtk-win-conda", "test-all") => new[] { "sphere.vtp", "render/vtk-offscreen.png" },
-        _ => Array.Empty<string>()
-    };
 
     internal static string MediaType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".obj" => "model/obj", ".stl" => "model/stl", ".ply" => "application/ply",
-        ".vtp" => "application/vnd.vtk.vtp", ".msh" => "application/vnd.gmsh.msh",
-        ".geo" => "application/vnd.gmsh.geo", ".off" => "application/off", ".png" => "image/png",
-        ".m3dm" => "application/octet-stream", ".ipynb" => "application/x-ipynb+json", _ => "application/json"
+        ".png" => "image/png", ".ipynb" => "application/x-ipynb+json",
+        ".txt" or ".log" or ".sha256" => "text/plain", _ => "application/json"
     };
 
     internal static string Hash(string path)
@@ -52,48 +42,6 @@ internal static class ScientificArtifactFiles
         var path = ScopedFile(directory, relative);
         if (!File.Exists(path) || new FileInfo(path).Length is <= 0 or > MaxArtifactBytes) return null;
         return new JsonObject { ["path"] = relative, ["mediaType"] = MediaType(path), ["bytes"] = new FileInfo(path).Length, ["sha256"] = Hash(path) };
-    }
-
-    // Old smoke results did not declare outputArtifacts. Recover only the two known files
-    // when their worker evidence exists; never rewrite the saved result or scan arbitrary files.
-    internal static JsonElement RecoverLegacySmoke(string directory, JsonElement result)
-    {
-        if (result.GetProperty("state").GetString() != "succeeded"
-            || result.GetProperty("runtimeId").GetString() != "vtk-win-conda"
-            || result.GetProperty("recipeId").GetString() is not ("run" or "test-all")
-            || result.TryGetProperty("artifacts", out var existing) && existing.ValueKind == JsonValueKind.Array && existing.GetArrayLength() > 0)
-            return result;
-        var requestPath = ScopedFile(directory, "request.json");
-        if (!File.Exists(requestPath) || new FileInfo(requestPath).Length > 1048576) return result;
-        using var requestDocument = JsonDocument.Parse(File.ReadAllText(requestPath));
-        var request = requestDocument.RootElement;
-        if (!request.TryGetProperty("outputArtifacts", out var outputs) || outputs.ValueKind != JsonValueKind.Array || outputs.GetArrayLength() != 0
-            || new[] { "runId", "profileId", "runtimeId", "recipeId" }.Any(key => request.GetProperty(key).GetString() != result.GetProperty(key).GetString()))
-            return result;
-        var recovered = new JsonArray();
-        foreach (var relative in SmokeOutputs("vtk-win-conda", result.GetProperty("recipeId").GetString()!))
-        {
-            var evidence = relative == "sphere.vtp"
-                ? result.TryGetProperty("artifact", out var mesh) && mesh.GetString() == "sphere.vtp"
-                : result.TryGetProperty("rendering", out var render) && render.ValueKind == JsonValueKind.Object
-                    && render.TryGetProperty("state", out var state) && state.GetString() == "succeeded"
-                    && render.TryGetProperty("artifact", out var image) && image.GetString() == "vtk-offscreen.png";
-            if (!evidence) continue;
-            try
-            {
-                if (Describe(directory, relative) is not { } artifact) continue;
-                artifact["recoveredFromLegacyRun"] = true;
-                recovered.Add(artifact);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                System.Diagnostics.Debug.WriteLine($"Legacy smoke artifact unavailable: {exception.Message}");
-            }
-        }
-        if (recovered.Count == 0) return result;
-        var updated = JsonNode.Parse(result.GetRawText())!;
-        updated["artifacts"] = recovered;
-        return JsonSerializer.SerializeToElement(updated);
     }
 
     internal static string ResolveRegistered(string directory, JsonElement result, string relative)

@@ -8,7 +8,13 @@ namespace BatchLauncher;
 
 public partial class Form1
 {
-    private const string SageCandidates = "for candidate in /usr/bin/sage /usr/local/bin/sage \"$HOME/miniforge3/envs/sage/bin/sage\" \"$HOME/mambaforge/envs/sage/bin/sage\" \"$HOME/miniconda3/envs/sage/bin/sage\"; do if test -x \"$candidate\"; then ";
+    private static string SageCandidates()
+    {
+        var executable = SageSetup.Load().SageExecutable;
+        return executable.Length > 0
+            ? $"for candidate in \"{executable}\"; do if test -x \"$candidate\"; then "
+            : "for candidate in /usr/bin/sage /usr/local/bin/sage \"$HOME/miniforge3/envs/sage/bin/sage\" \"$HOME/mambaforge/envs/sage/bin/sage\" \"$HOME/miniconda3/envs/sage/bin/sage\"; do if test -x \"$candidate\"; then ";
+    }
     private const string SageMissing = "fi; done; echo 'SageMath is missing in the selected WSL distribution. Install Sage in a conda environment named sage.' >&2; exit 127";
     private const string SageSmokeCode = "from sage.all import PolynomialRing, QQ; R = PolynomialRing(QQ, \"x\"); x = R.gen(); result = (x*x - 1).factor(); assert str(result) == \"(x - 1) * (x + 1)\"; print(\"verified: \" + str(result))";
     private const string SageIdentity = "if command -v sha256sum >/dev/null 2>&1; then printf '[fingerprint] sage=' >&2; sha256sum \"$candidate\" | cut -d' ' -f1 >&2; prefix=\"${candidate%/bin/sage}\"; if test -f \"$prefix/conda-meta/history\"; then printf '[fingerprint] condaHistory=' >&2; sha256sum \"$prefix/conda-meta/history\" | cut -d' ' -f1 >&2; fi; set -- \"$prefix\"/conda-meta/*.json; if test -f \"$1\"; then printf '[fingerprint] condaPackages=' >&2; (cd \"$prefix/conda-meta\" && for record in *.json; do printf '%s\\0' \"$record\"; sha256sum \"$record\" | cut -d' ' -f1; done) | sha256sum | cut -d' ' -f1 >&2; fi; if command -v dpkg-query >/dev/null 2>&1; then printf '[fingerprint] systemPackages=' >&2; dpkg-query -W -f='${binary:Package}\\t${Version}\\n' 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1 >&2; fi; for tool in /bin/sh /usr/bin/timeout; do if test -f \"$tool\"; then if test \"$tool\" = /bin/sh; then printf '[fingerprint] wslShell=' >&2; else printf '[fingerprint] wslTimeout=' >&2; fi; sha256sum \"$tool\" | cut -d' ' -f1 >&2; fi; done; fi; ";
@@ -19,7 +25,7 @@ public partial class Form1
             var start = new ProcessStartInfo("wsl.exe") { UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var argument in new[] { "-d", ScientificSageDistro(), "--exec", "/bin/sh", "-c",
-                SageCandidates + SageIdentity + "exit 0; " + SageMissing }) start.ArgumentList.Add(argument);
+                SageCandidates() + SageIdentity + "exit 0; " + SageMissing }) start.ArgumentList.Add(argument);
             using var process = new Process { StartInfo = start };
             if (!process.Start()) return null;
             var stdout = process.StandardOutput.ReadToEndAsync();
@@ -35,8 +41,8 @@ public partial class Form1
     }
     private static string ScientificSageDistro()
     {
-        var distro = Environment.GetEnvironmentVariable("MATH3D_WSL_DISTRO") ?? "Ubuntu";
-        if (!Regex.IsMatch(distro, "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")) throw new InvalidOperationException("Invalid MATH3D_WSL_DISTRO name.");
+        var distro = SageSetup.Load().WslDistro;
+        if (!Regex.IsMatch(distro, "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")) throw new InvalidOperationException("Invalid DEVSHELL_SAGE_WSL_DISTRO name.");
         return distro;
     }
 
@@ -51,6 +57,7 @@ public partial class Form1
         var parameters = recipe is "sage.exact.v1" or "sage.notebook-handoff" ? request.GetProperty("parameters") : default;
         if (recipe == "sage.exact.v1" && (parameters.ValueKind != JsonValueKind.Object || parameters.GetRawText().Length > 8192))
             throw new InvalidOperationException("Sage exact parameters must be a bounded JSON object.");
+        if (recipe == "sage.exact.v1") SageExactContract.Parse(operation, parameters);
         if (recipe == "sage.notebook-handoff" && (parameters.ValueKind != JsonValueKind.Object || parameters.GetRawText().Length > 4096))
             throw new InvalidOperationException("Notebook handoff needs bounded path parameters.");
         JsonElement? reproducibilityParameters = null;
@@ -136,7 +143,7 @@ public partial class Form1
             job.Stage = "wsl-start";
             // Sage in a WSL Conda environment can take over 30 seconds just to import.
             // Keep a bounded inner timeout, but do not treat normal startup as a failed test.
-            var script = SageCandidates + SageIdentity + (job.RecipeId == "sage.version"
+            var script = SageCandidates() + SageIdentity + (job.RecipeId == "sage.version"
                 ? "echo '[stage] SageMath starting' >&2; exec /usr/bin/timeout --kill-after=1s 75s \"$candidate\" --version; "
                 : "echo '[stage] SageMath starting' >&2; exec /usr/bin/timeout --kill-after=1s 75s \"$candidate\" -c '" + SageSmokeCode + "'; ") + SageMissing;
             var start = new ProcessStartInfo("wsl.exe")
@@ -238,6 +245,7 @@ public partial class Form1
             start.ArgumentList.Add(argument);
         start.Environment.Remove("PYTHONPATH");
         start.Environment["PYTHONNOUSERSITE"] = "1";
+        start.Environment["DEVSHELL_SAGE_EXECUTABLE"] = SageSetup.Load().SageExecutable;
         job.Stage = "sage-exact-worker";
         using var process = new Process { StartInfo = start };
         using var owner = new OwnedProcessJob();
@@ -262,6 +270,7 @@ public partial class Form1
         using var result = JsonDocument.Parse(File.ReadAllText(resultPath));
         if (result.RootElement.GetProperty("runId").GetString() != job.Id)
             throw new InvalidDataException("Sage result identity does not match the managed job.");
+        SageExactContract.ValidateResult(result.RootElement, operation.RootElement.GetProperty("operation").GetString() ?? "");
         File.Copy(resultPath, Path.Combine(job.Directory, "results.json"));
         if (process.ExitCode != 0 || result.RootElement.GetProperty("state").GetString() != "succeeded")
             throw new InvalidOperationException("Sage rejected the bounded request. Open the typed result for diagnostics.");

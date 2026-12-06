@@ -16,7 +16,7 @@ try {
     & $Python (Join-Path $repo 'tools\scientific-broker\sage_exact_profile.py') `
         --source-root $repo --jobs-root $jobs --python $Python --distro $Distro --output $profile
     if ($LASTEXITCODE -ne 0) { throw 'Candidate Sage broker profile failed source verification.' }
-    & $Python (Join-Path $repo 'tools\scientific-broker\broker.py') verify --config $profile
+    & $Python (Join-Path $repo 'tools\scientific-broker\sage_broker.py') verify --config $profile
     if ($LASTEXITCODE -ne 0) { throw 'Candidate Sage broker discovery failed.' }
     [Environment]::SetEnvironmentVariable('DEVSHELL_SAGE_BROKER_CONFIG', $profile, 'Process')
     & $Python (Join-Path $repo 'tests\scientific-sage-broker-live.py')

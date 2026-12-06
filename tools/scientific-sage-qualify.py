@@ -136,7 +136,7 @@ def write_result(directory, result):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output-root', type=Path, required=True)
-    parser.add_argument('--distro', default=os.environ.get('MATH3D_WSL_DISTRO', 'Ubuntu'))
+    parser.add_argument('--distro', default=os.environ.get('DEVSHELL_SAGE_WSL_DISTRO') or os.environ.get('MATH3D_WSL_DISTRO', 'Ubuntu'))
     args = parser.parse_args()
     directory = args.output_root.resolve(strict=True)
     parent = json.loads((directory / 'request.json').read_text(encoding='utf-8-sig'))
@@ -189,7 +189,7 @@ def main():
                 'workerSha256': sha(HERE / 'scientific-sage-worker.py'),
                 'adapterSha256': sha(HERE / 'scientific-sage-wsl.py'),
                 'suiteSha256': sha(Path(__file__).resolve()),
-                'schemaSha256': sha(HERE.parent / 'schemas/scientific-sage-exact.v1.json'),
+                'schemaSha256': sha(HERE.parent / 'contracts/sage_exact_v1/request.schema.json'),
                 'verdict': 'passed' if passed else 'failed'}
     result = {'schemaVersion': 1, 'runId': parent['runId'], 'runtimeId': 'sage-wsl',
               'recipeId': 'sage.qualify-exact', 'operation': 'sage.qualify-exact',

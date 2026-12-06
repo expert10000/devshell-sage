@@ -1,0 +1,6 @@
+{
+  "version": 2,
+  "globals": { "defaultShell": "pwsh", "terminal": { "fontSize": 14, "scrollback": 5000 } },
+  "templates": {},
+  "projects": []
+}

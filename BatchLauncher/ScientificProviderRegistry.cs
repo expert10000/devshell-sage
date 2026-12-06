@@ -12,10 +12,6 @@ public static class ScientificProviderRegistry
 
     public static IReadOnlyList<ScientificProvider> Providers { get; } = new[]
     {
-        new ScientificProvider("gmsh-win-conda", "windows-native", "devshell-scientific", true, true,
-            new[] { "install-runtime", "environment", "terminal", "recipe", "l5-worker", "l6-reproduce", "l5-gmsh-volume", "l6-gmsh-volume" }),
-        new ScientificProvider("python-win-conda", "windows-native", "devshell-scientific", false, true,
-            Array.Empty<string>()),
         new ScientificProvider("sage-wsl", "wsl", "", false, true,
             new[] { "sage-recipe" })
     };

@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools/scientific-broker'))
-from broker import handler_for  # noqa: E402
+from sage_broker import handler_for  # noqa: E402
 from sage_exact_broker import CASES, SageExactBroker  # noqa: E402
 
 

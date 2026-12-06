@@ -12,7 +12,7 @@ internal static class AppPaths
 
     public static string WorkspaceProfileSelectionPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "DevShellLauncher",
+        "DevShellSage",
         "workspace-profile.json");
 
     public static string ProfilesPath => Path.Combine(AppBasePath, "profile.json");

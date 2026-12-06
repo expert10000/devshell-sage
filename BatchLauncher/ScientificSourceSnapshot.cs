@@ -77,12 +77,11 @@ public static class ScientificSourceSnapshot
         return snapshot;
     }
 
-    public static JsonObject Capture(string devshell, string? math3d = null)
+    public static JsonObject Capture(string devshell)
     {
         var repositories = new JsonObject();
-        foreach (var (name, path) in new[] { ("devshell", devshell), ("math3d", math3d) })
+        foreach (var (name, path) in new[] { ("devshell", devshell) })
         {
-            if (path == null) continue;
             try
             {
                 var entry = Repository(path);

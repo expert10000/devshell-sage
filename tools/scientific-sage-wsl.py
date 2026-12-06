@@ -38,7 +38,13 @@ def wsl_path(distro, path):
 
 
 def discover(distro):
-    result = wsl(distro, '/bin/sh', '-c', DISCOVER)
+    configured = os.environ.get('DEVSHELL_SAGE_EXECUTABLE', '')
+    if configured:
+        if not re.fullmatch(r'/[A-Za-z0-9_./-]{1,250}', configured) or any(part in ('.', '..') for part in configured.split('/')):
+            raise RuntimeError('DEVSHELL_SAGE_EXECUTABLE must be a safe absolute WSL path.')
+        result = wsl(distro, '/bin/sh', '-c', 'test -x "$1" && printf "%s\\n" "$1"', 'sage-adapter', configured)
+    else:
+        result = wsl(distro, '/bin/sh', '-c', DISCOVER)
     if result.returncode == 127:
         raise RuntimeError('SageMath is missing from the selected WSL distribution.')
     if result.returncode:
@@ -153,7 +159,7 @@ def run(distro, request_path, timeout):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--distro', default=os.environ.get('MATH3D_WSL_DISTRO', 'Ubuntu'))
+    parser.add_argument('--distro', default=os.environ.get('DEVSHELL_SAGE_WSL_DISTRO') or os.environ.get('MATH3D_WSL_DISTRO', 'Ubuntu'))
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('probe')
     execute = commands.add_parser('run')

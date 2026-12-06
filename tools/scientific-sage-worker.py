@@ -9,47 +9,21 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import sys
 import time
 
-
-RUNTIME = 'sage-wsl'
-RECIPE = 'sage.exact.v1'
-OPERATIONS = ('rational.add', 'polynomial.factor', 'matrix.solve', 'number-field.quadratic.inspect')
-INTEGER = re.compile(r'-?(?:0|[1-9][0-9]{0,17})\Z')
-RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
-
-
-class RequestError(ValueError):
-    def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
-
-
-def integer(value):
-    if not isinstance(value, str) or not INTEGER.fullmatch(value):
-        raise RequestError('invalid-exact-value', 'Exact integers must be bounded decimal strings.')
-    return int(value)
-
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from contracts.sage_exact_v1 import (OPERATIONS, RECIPE, RUNTIME, RequestError,
+                                     bounded_list, integer, rational as contract_rational,
+                                     validate_request)
 
 def rational(value, QQ):
-    if not isinstance(value, dict) or set(value) != {'numerator', 'denominator'}:
-        raise RequestError('invalid-exact-value', 'A rational needs numerator and denominator strings.')
-    numerator, denominator = integer(value['numerator']), integer(value['denominator'])
-    if denominator == 0:
-        raise RequestError('zero-denominator', 'A rational denominator cannot be zero.')
-    return QQ(numerator) / QQ(denominator)
+    value = contract_rational(value)
+    return QQ(value.numerator) / QQ(value.denominator)
 
 
 def encoded(value):
     return {'numerator': str(value.numerator()), 'denominator': str(value.denominator())}
-
-
-def bounded_list(value, minimum, maximum, name):
-    if not isinstance(value, list) or not minimum <= len(value) <= maximum:
-        raise RequestError('invalid-shape', f'{name} must have {minimum} to {maximum} entries.')
-    return value
 
 
 def compute(request):
@@ -158,19 +132,7 @@ def validate(request_path):
     if request_path.stat().st_size > 65536:
         raise RequestError('request-too-large', 'Request exceeds 64 KiB.')
     request = json.loads(request_path.read_text(encoding='utf-8-sig'))
-    if not isinstance(request, dict) or request.get('schemaVersion') != 1:
-        raise RequestError('unsupported-schema', 'A version 1 request object is required.')
-    if request.get('runtimeId') != RUNTIME or request.get('recipeId') != RECIPE:
-        raise RequestError('unsupported-runtime', 'The Sage exact worker requires sage-wsl / sage.exact.v1.')
-    if not isinstance(request.get('runId'), str) or not RUN_ID.fullmatch(request['runId']):
-        raise RequestError('invalid-run-id', 'A bounded runId is required.')
-    if request.get('operation') not in OPERATIONS:
-        raise RequestError('unsupported-operation', 'The requested exact operation is not registered.')
-    if set(request) - {'schemaVersion', 'runId', 'runtimeId', 'recipeId', 'operation', 'parameters', 'workingDirectory', 'timeoutSeconds'}:
-        raise RequestError('unknown-field', 'The request contains an unsupported field.')
-    if not isinstance(request.get('workingDirectory'), str) or Path(request['workingDirectory']).resolve(strict=True) != request_path.parent:
-        raise RequestError('invalid-workdir', 'workingDirectory must be the request directory.')
-    return request
+    return validate_request(request, request_path)
 
 
 def write_result(directory, result):

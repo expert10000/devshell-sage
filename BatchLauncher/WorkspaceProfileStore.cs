@@ -40,7 +40,7 @@ internal static class WorkspaceProfileStore
         return profiles.FirstOrDefault(profile =>
                    profile.Id.Equals(selectedId, StringComparison.OrdinalIgnoreCase))
                ?? profiles.FirstOrDefault(profile =>
-                   profile.Id.Equals("desktop-main", StringComparison.OrdinalIgnoreCase))
+                   profile.Id.Equals("sage-default", StringComparison.OrdinalIgnoreCase))
                ?? profiles.FirstOrDefault();
     }
 

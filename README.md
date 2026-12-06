@@ -1,24 +1,24 @@
 # DevShell Sage
 
-The [standalone Sage extension roadmap](docs/standalone-sage-extension-roadmap.md) tracks the Sage-only app, independent packaging, local service contract, and later optional MATH3D adapter.
+Standalone Windows desktop app for bounded SageMath exact operations and pinned Jupyter handoffs. The scientific action boundary contains only Sage; project, job, file, and browser support remain available for Sage work. The app builds without a Math3D checkout or CGAL, Gmsh, and VTK toolchains.
 
-This repository starts from DevShell Launcher and focuses its opening screen on SageMath in WSL, exact mathematics tests, and the Sage-to-Jupyter handoff. CGAL and VTK are retired as desktop providers: their runtime manifests, installation probes, dedicated workers, fixtures, tests, and native desktop implementations are removed. Gmsh and Python remain; Gmsh actions that required a separate VTK environment are disabled. Shared mesh and historical broker code remains for the later mesh cleanup.
+## Build and run
 
-## Build and run on Windows
-
-Requirements: .NET 8 SDK, Node.js, npm, WebView2 Runtime, WSL Ubuntu, and SageMath in WSL for live Sage jobs.
+Requirements: .NET 8 SDK, Node.js/npm, and the WebView2 Runtime. WSL, SageMath, and a Jupyter Python are needed only for live calculations and notebook execution.
 
 ```powershell
 npm ci --prefix DevShell/ui/dev-ui-react
 npm run build --prefix DevShell/ui/dev-ui-react
 dotnet build BatchLauncher/BatchLauncher.csproj -c Release
-& .\BatchLauncher\bin\Release\net8.0-windows\BatchLauncher.exe
+& .\BatchLauncher\bin\Release\net8.0-windows\DevShellSage.exe
 ```
 
-The app opens on **RUNTIMES / Scientific → WSL Ubuntu → SageMath → Tests**. Use **SageMath to Jupyter** in that panel for the notebook handoff. Gmsh and Python remain available under Windows Native during this transition.
+The app opens on **SageMath → Tests**. **Setup** stores the WSL distribution, optional Sage executable, Jupyter Python, and evidence root. Each dependency has a separate explicit check. Opening the app starts none of them. **History** cold-verifies saved Sage evidence and shows stale or unknown reasons per qualification.
 
-**Reproduce 12 exact cases** requires current managed L3 qualifications for all four exact capabilities. It starts two separate Sage qualification processes as one managed job, cold-verifies saved requests, results, source and runtime identities, and writes four managed L4 qualification records linked to those L3 records. The sealed reproducibility file remains labeled candidate L4 and is not an authenticity signature or broker promotion.
+Four version 1 exact operations are accepted: rational addition, polynomial factorization, matrix solving, and the fixed Q(√2) splitting fixture. The shared [typed contract](contracts/sage_exact_v1/README.md) rejects executable text and bounds all inputs. L3 covers positive and rejection cases for each operation. L4 reproduces all cases in two independent runs. Managed L5 notebook consumers are available separately for rational, polynomial, and matrix results when their matching L4 qualification is current. The quadratic-field notebook consumer is deferred until a concrete use and fixture are defined.
 
-A managed **1/3 + 1/6** Sage result can enter the pinned Jupyter notebook as a bounded L5 consumer qualification when its L4 rational qualification is current. The saved notebook is cold-verified again in History; source, notebook, interpreter, or supporting L4 drift makes the L5 record stale or unknown. This does not certify the broker or a release.
+New evidence is saved in `%LOCALAPPDATA%\DevShellSage\evidence` by default, or in the absolute root saved in Setup. Former Sage runs in `.scientific/runs` are opened read-only; `desktop-five` runs also appear under the new `sage-default` profile. Source or contract changes require fresh qualification.
 
-Source history: [expert10000/devshell-launcher](https://github.com/expert10000/devshell-launcher). This repository has its own remote and builds independently.
+`DEVSHELL_SAGE_WSL_DISTRO` replaces `MATH3D_WSL_DISTRO`. The old variable is read only when the new setting and variable are absent, as a migration alias. Save the distribution in Setup to stop using the alias. `DEVSHELL_SAGE_EXECUTABLE` and `DEVSHELL_SAGE_JUPYTER_PYTHON` are optional initial defaults; Setup values take precedence.
+
+See the [boundary inventory](docs/sage-boundary-inventory.md) and [next-stage visualization plan](docs/sage-next-visualization.md). Source history: [expert10000/devshell-launcher](https://github.com/expert10000/devshell-launcher).

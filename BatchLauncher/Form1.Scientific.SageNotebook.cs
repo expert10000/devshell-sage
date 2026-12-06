@@ -12,6 +12,7 @@ public partial class Form1
     {
         var parameters = job.Request?.GetProperty("parameters") ?? throw new InvalidDataException("Notebook parameters are missing.");
         var python = parameters.GetProperty("jupyterPython").GetString() ?? "";
+        if (python.Length == 0) python = SageSetup.Load().JupyterPython;
         var sageResult = parameters.GetProperty("sageResultPath").GetString() ?? "";
         if (!Path.IsPathFullyQualified(python) || !File.Exists(python)
             || !Path.IsPathFullyQualified(sageResult) || !File.Exists(sageResult))
@@ -69,7 +70,14 @@ public partial class Form1
         var managedRoot = Path.GetFullPath(Path.Combine(ScientificDataRoot, "runs"));
         var inputPath = Path.GetFullPath(sageResult);
         var sourceFolder = Directory.GetParent(Directory.GetParent(inputPath)?.FullName ?? "")?.FullName;
-        if (saved["operation"]?.GetValue<string>() == "rational.add"
+        var capability = operation switch
+        {
+            "rational.add" => "math.rational.add",
+            "polynomial.factor" => "math.polynomial.factor",
+            "matrix.solve" => "math.matrix.solve",
+            _ => null
+        };
+        if (capability != null && saved["operation"]?.GetValue<string>() == operation
             && sourceFolder != null && Regex.IsMatch(Path.GetFileName(sourceFolder), "^[0-9a-f]{32}$")
             && string.Equals(Path.GetDirectoryName(sourceFolder), managedRoot, StringComparison.OrdinalIgnoreCase)
             && string.Equals(inputPath, Path.Combine(sourceFolder, "exact", "results.json"), StringComparison.OrdinalIgnoreCase))
@@ -79,11 +87,11 @@ public partial class Form1
                 var sourceRun = ScientificHistoryReadDirectory(job.ProfileId, Path.GetFileName(sourceFolder)).Result;
                 var current = ScientificQualificationSummary(job.ProfileId, job.RuntimeId)["currentRecords"] as JsonArray;
                 var lower = current?.OfType<JsonObject>().FirstOrDefault(item =>
-                    item["capabilityId"]?.GetValue<string>() == "math.rational.add"
+                    item["capabilityId"]?.GetValue<string>() == capability
                     && item["level"]?.GetValue<string>() == "L4"
                     && item["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility");
                 if (sourceRun.GetProperty("recipeId").GetString() == "sage.exact.v1"
-                    && sourceRun.GetProperty("operation").GetString() == "rational.add"
+                    && sourceRun.GetProperty("operation").GetString() == operation
                     && sourceRun.GetProperty("state").GetString() == "succeeded"
                     && sourceRun.GetProperty("runId").GetString() == saved["sageRunId"]?.GetValue<string>()
                     && lower?["recordId"]?.GetValue<string>() is { Length: 64 } recordId)
@@ -91,12 +99,14 @@ public partial class Form1
                     saved["sageConsumerEvidence"] = new JsonObject
                     {
                         ["verdict"] = "verified-typed-handoff",
+                        ["operation"] = operation,
+                        ["capabilityId"] = capability,
                         ["sageRunId"] = saved["sageRunId"]?.GetValue<string>(),
                         ["sageResultSha256"] = ScientificHash(inputPath),
                         ["notebookRecordSha256"] = ScientificHash(resultPath),
                         ["executedNotebookSha256"] = saved["hashes"]?["executed.ipynb"]?.GetValue<string>(),
                         ["lowerQualification"] = new JsonObject { ["records"] = new JsonArray(
-                            new JsonObject { ["capabilityId"] = "math.rational.add", ["recordId"] = recordId }) }
+                            new JsonObject { ["capabilityId"] = capability, ["recordId"] = recordId }) }
                     };
                 }
             }

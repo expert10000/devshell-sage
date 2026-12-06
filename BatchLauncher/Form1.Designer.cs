@@ -51,7 +51,7 @@ partial class Form1
         ClientSize = new Size(900, 600);
         Controls.Add(webView);
         Name = "Form1";
-        Text = "DevShell";
+        Text = "DevShell Sage";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(640, 420);
         ((System.ComponentModel.ISupportInitialize)webView).EndInit();

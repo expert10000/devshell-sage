@@ -4618,7 +4618,7 @@ const App = () => {
         <div className="shell-main">
           <header className="shell-toolbar">
             <div className="brand">
-              <div className="brand-title">DevShell</div>
+              <div className="brand-title">DevShell Sage</div>
               <div className="brand-subtitle">ConPTY bridge + WebView2</div>
               {(scriptsPath || activeProject) && (
                 <div className="brand-note">
@@ -4631,7 +4631,7 @@ const App = () => {
             </div>
             <div className="tab-strip">
               <button className={`tab ${!scientificView && repositoriesView ? 'active' : ''}`} onClick={() => { setScientificView(false); workspaceViews.clearActive(); setRepositoriesView(true) }} aria-pressed={!scientificView && repositoriesView}>Repositories</button>
-              <button className={`tab ${scientificView ? 'active' : ''}`} aria-pressed={scientificView} onClick={() => { workspaceViews.clearActive(); setRepositoriesView(false); setScientificView(true) }} title="Scientific runtime profiles, capabilities, and environment contracts">RUNTIMES / Scientific</button>
+              <button className={`tab ${scientificView ? 'active' : ''}`} aria-pressed={scientificView} onClick={() => { workspaceViews.clearActive(); setRepositoriesView(false); setScientificView(true) }} title="SageMath tests, history, and setup">SageMath</button>
               <button className={`tab ${!repositoriesView && workspaceViews.tabs.some(tab => tab.id === workspaceViews.activeId && tab.kind === 'files' && tab.projectId === panelProject?.id) ? 'active' : ''}`} aria-pressed={!repositoriesView && workspaceViews.tabs.some(tab => tab.id === workspaceViews.activeId && tab.kind === 'files' && tab.projectId === panelProject?.id)} disabled={!panelProject?.repositories?.length && !panelProject?.artifacts?.length} title="Open project files and generated artifacts" onClick={() => { const existing = workspaceViews.tabs.find(tab => tab.id === workspaceViews.activeId && tab.kind === 'files' && tab.projectId === panelProject?.id) ?? workspaceViews.tabs.find(tab => tab.kind === 'files' && tab.projectId === panelProject?.id); if (existing) { workspaceViews.select(existing.id); return }; if (panelProject) repositoryAction(panelProject.id, panelProject.repositories?.[0]?.id ?? PROJECT_FILES_REPOSITORY_ID, 'files') }}>Files &amp; Artifacts</button>
               {tabs.map((tab) => (
                 <button

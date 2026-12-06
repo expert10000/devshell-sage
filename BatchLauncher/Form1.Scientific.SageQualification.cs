@@ -15,7 +15,7 @@ public partial class Form1
         var verifier = Path.Combine(source, "tools", "scientific-sage-reproduce.py");
         var adapter = Path.Combine(source, "tools", "scientific-sage-wsl.py");
         var worker = Path.Combine(source, "tools", "scientific-sage-worker.py");
-        var schema = Path.Combine(source, "schemas", "scientific-sage-exact.v1.json");
+        var schema = Path.Combine(source, "contracts", "sage_exact_v1", "request.schema.json");
         if (!File.Exists(suite) || !File.Exists(adapter) || !File.Exists(worker) || !File.Exists(schema)
             || (reproduce && (!File.Exists(qualifier) || !File.Exists(verifier))))
             throw new FileNotFoundException("The Sage qualification worker or schema is missing from this installation.");
@@ -38,6 +38,7 @@ public partial class Form1
             start.ArgumentList.Add(argument);
         start.Environment.Remove("PYTHONPATH");
         start.Environment["PYTHONNOUSERSITE"] = "1";
+        start.Environment["DEVSHELL_SAGE_EXECUTABLE"] = SageSetup.Load().SageExecutable;
         ScientificLog(job, reproduce ? "$ Two independent Sage exact suites / Ubuntu WSL\n" : "$ Sage exact qualification / Ubuntu WSL\n");
         using var process = new Process { StartInfo = start };
         using var owner = new OwnedProcessJob();

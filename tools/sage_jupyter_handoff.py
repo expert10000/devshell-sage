@@ -17,6 +17,8 @@ import nbclient
 import nbformat
 import ipykernel
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from contracts.sage_exact_v1 import rational as contract_rational, validate_parameters
 
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / 'JupyterWorkspace/notebooks/sage_exact_handoff.ipynb'
@@ -35,12 +37,7 @@ def digest(path):
 
 
 def exact(value):
-    if not isinstance(value, dict) or set(value) != {'numerator', 'denominator'}:
-        raise ValueError('A rational requires numerator and denominator.')
-    for part in value.values():
-        if not isinstance(part, str) or len(part) > 18 or not part.lstrip('-').isdigit():
-            raise ValueError('Rational components must be bounded decimal strings.')
-    return Fraction(int(value['numerator']), int(value['denominator']))
+    return contract_rational(value)
 
 
 def polynomial(coefficients):
@@ -172,6 +169,7 @@ def sage_input(path):
     if not request.is_file() or digest(request) != value['provenance'].get('requestSha256'):
         raise ValueError('Sage request hash does not match its result.')
     source = json.loads(request.read_text(encoding='utf-8'))
+    validate_parameters(source.get('operation'), source.get('parameters'))
     if source.get('runId') != value.get('runId'):
         raise ValueError('Sage request identity does not match its result.')
     template, expected, checked = checked_result(source, value)
@@ -235,6 +233,7 @@ def verify(directory):
         raise ValueError('Executed notebook code changed.')
     copied = json.loads((directory / 'sage-result.json').read_text(encoding='utf-8'))
     request = json.loads((directory / 'sage-request.json').read_text(encoding='utf-8'))
+    validate_parameters(request.get('operation'), request.get('parameters'))
     if (copied.get('runId') != request.get('runId') or copied.get('runId') != record['sageRunId']
             or copied['provenance']['requestSha256'] != digest(directory / 'sage-request.json')
             or copied['provenance']['workerSha256'] != digest(WORKER)):

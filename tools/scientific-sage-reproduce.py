@@ -57,7 +57,7 @@ def suite(directory, commit):
             or evidence.get('workerSha256') != sha(ROOT / SOURCES[0])
             or evidence.get('adapterSha256') != sha(ROOT / SOURCES[1])
             or evidence.get('suiteSha256') != sha(ROOT / SOURCES[2])
-            or evidence.get('schemaSha256') != sha(ROOT / 'schemas/scientific-sage-exact.v1.json')
+            or evidence.get('schemaSha256') != sha(ROOT / 'contracts/sage_exact_v1/request.schema.json')
             or acceptance.get('schemaVersion') != 1 or acceptance.get('kind') != 'sage.exact-l3-acceptance'
             or acceptance.get('sourceCommit') != commit or acceptance.get('suiteId') != QUALIFY.SUITE
             or acceptance.get('cases') != len(QUALIFY.CASES)

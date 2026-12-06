@@ -10,27 +10,36 @@ public partial class Form1
     private JsonObject ScientificSageNotebookQualificationEnvironment(string directory, JsonElement result,
         JsonObject environment)
     {
-        // This consumer runs under the pinned Jupyter interpreter, not inside WSL. Its cold
-        // verifier checks that interpreter, packages, sources and every saved evidence file.
         if (result.GetProperty("recipeId").GetString() == "sage.notebook-handoff"
             && ScientificNotebookHistoryEvidence(directory)["state"]?.GetValue<string>() == "current")
             return new JsonObject { ["state"] = "current" };
         return environment;
     }
 
-    private static (string Directory, JsonElement Result) ScientificHistoryReadDirectory(string profileId, string folderName)
+    private static IEnumerable<string> ScientificHistoryRoots()
+    {
+        // The former shared app root remains read-only. New Sage runs use the dedicated root.
+        yield return Path.Combine(ScientificDataRoot, "runs");
+        yield return Path.Combine(LegacyScientificDataRoot, "runs");
+    }
+
+    private static (string Directory, JsonElement Result) ScientificHistoryReadAt(
+        string profileId, string root, string folderName)
     {
         if (!Regex.IsMatch(folderName, "^[0-9a-f]{32}$")) throw new InvalidOperationException("Invalid run folder.");
-        var root = Path.Combine(ScientificDataRoot, "runs");
         var path = ScientificScopedFile(root, folderName + "/results.json");
         if (!File.Exists(path) || new FileInfo(path).Length > 1048576)
             throw new InvalidOperationException("Run result is missing or too large.");
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var result = document.RootElement;
         if (result.ValueKind != JsonValueKind.Object
-            || !result.TryGetProperty("runId", out var runId) || !Regex.IsMatch(runId.GetString() ?? "", "^[0-9a-f]{32}$")
-            || !result.TryGetProperty("profileId", out var profile) || profile.GetString() != profileId)
-            throw new InvalidOperationException("Run does not belong to this profile.");
+            || !result.TryGetProperty("runId", out var runId)
+            || !Regex.IsMatch(runId.GetString() ?? "", "^[0-9a-f]{32}$")
+            || !result.TryGetProperty("profileId", out var profile)
+            || (profile.GetString() != profileId
+                && !(profileId == "sage-default" && profile.GetString() == "desktop-five"))
+            || !result.TryGetProperty("runtimeId", out var runtime) || runtime.GetString() != "sage-wsl")
+            throw new InvalidOperationException("Run is not Sage evidence for this profile.");
         var directory = Path.GetDirectoryName(path)!;
         if (result.TryGetProperty("runFingerprintSha256", out var fingerprint))
             ScientificRunFingerprint.Verify(directory, fingerprint.GetString() ?? "");
@@ -38,27 +47,39 @@ public partial class Form1
             ScientificSourceSnapshot.Verify(directory, snapshot.GetString() ?? "");
         if (result.TryGetProperty("qualificationSha256", out _))
             ScientificQualificationRecords.Verify(directory, result);
-        return (directory, ScientificArtifactFiles.RecoverLegacySmoke(directory, result.Clone()));
+        return (directory, result.Clone());
+    }
+
+    private static (string Directory, JsonElement Result) ScientificHistoryReadDirectory(string profileId, string folderName)
+    {
+        foreach (var root in ScientificHistoryRoots())
+        {
+            if (!Directory.Exists(Path.Combine(root, folderName))) continue;
+            return ScientificHistoryReadAt(profileId, root, folderName);
+        }
+        throw new InvalidOperationException("Run folder is unavailable.");
     }
 
     private static (string Directory, JsonElement Result) ScientificHistoryFind(string profileId, string jobId)
     {
         if (!Regex.IsMatch(jobId, "^[0-9a-f]{32}$")) throw new InvalidOperationException("Invalid run ID.");
-        var root = Path.Combine(ScientificDataRoot, "runs");
-        if (!Directory.Exists(root)) throw new InvalidOperationException("No saved runs are available.");
-        foreach (var folder in new DirectoryInfo(root).EnumerateDirectories().Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$")))
+        foreach (var root in ScientificHistoryRoots())
         {
-            try
+            if (!Directory.Exists(root)) continue;
+            foreach (var folder in new DirectoryInfo(root).EnumerateDirectories()
+                .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$")))
             {
-                var record = ScientificHistoryReadDirectory(profileId, folder.Name);
-                if (record.Result.GetProperty("runId").GetString() == jobId) return record;
-            }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
-            {
-                Debug.WriteLine($"Skipping invalid Scientific run: {exception.Message}");
+                try
+                {
+                    var run = ScientificHistoryReadAt(profileId, root, folder.Name);
+                    if (run.Result.GetProperty("runId").GetString() == jobId) return run;
+                }
+                catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException
+                    or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+                { Debug.WriteLine($"Skipping invalid Sage run: {exception.Message}"); }
             }
         }
-        throw new InvalidOperationException("Run is unavailable in this profile.");
+        throw new InvalidOperationException("Sage run is unavailable in this profile.");
     }
 
     private JsonElement ScientificHistoryResult(string profileId, string jobId)
@@ -66,58 +87,36 @@ public partial class Form1
         var (directory, result) = ScientificHistoryFind(profileId, jobId);
         if (!result.TryGetProperty("runFingerprintSha256", out _)) return result;
         var view = JsonNode.Parse(result.GetRawText())!.AsObject();
-        var sourceDrift = ScientificRunFingerprint.AssessSourceDrift(directory, ScientificSourceRoot, AppContext.BaseDirectory);
-        if (result.TryGetProperty("sourceSnapshotSha256", out var sourceSnapshotHash))
-        {
-            var snapshot = ScientificSourceSnapshot.Verify(directory, sourceSnapshotHash.GetString() ?? "");
-            var gitDrift = ScientificSourceSnapshot.Assess(snapshot);
-            view["gitSourceDrift"] = gitDrift;
-        }
-        view["sourceDrift"] = sourceDrift;
-        var wsl = result.GetProperty("runtimeId").GetString() == "sage-wsl";
-        var environmentDrift = ScientificRunFingerprint.AssessEnvironmentDrift(directory, AppContext.BaseDirectory,
-            ScientificReportPath(), wsl ? Environment.GetEnvironmentVariable("MATH3D_WSL_DISTRO") ?? "Ubuntu" : null,
-            wsl ? ScientificSageCurrentEvidence(90000) : null);
-        view["environmentDrift"] = environmentDrift;
+        var source = ScientificRunFingerprint.AssessSourceDrift(directory, ScientificSourceRoot, AppContext.BaseDirectory);
+        view["sourceDrift"] = source;
+        if (result.TryGetProperty("sourceSnapshotSha256", out var savedSnapshot))
+            view["gitSourceDrift"] = ScientificSourceSnapshot.Assess(
+                ScientificSourceSnapshot.Verify(directory, savedSnapshot.GetString() ?? ""));
+        var environment = ScientificRunFingerprint.AssessEnvironmentDrift(directory, AppContext.BaseDirectory,
+            ScientificReportPath(), ScientificSageDistro(), ScientificSageCurrentEvidence(90000));
+        view["environmentDrift"] = environment;
         if (result.TryGetProperty("qualificationSha256", out _))
         {
-            var assessed = ScientificQualificationRecords.Assess(
-                ScientificQualificationRecords.Verify(directory, result), sourceDrift,
-                ScientificSageNotebookQualificationEnvironment(directory, result, environmentDrift));
-            if (!wsl && assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() is "L5" or "L6" or "L7" or "L8" or "L9"))
-            {
-                var summary = ScientificQualificationSummary(profileId, result.GetProperty("runtimeId").GetString() ?? "");
-                var current = summary["currentRecords"]?.AsArray().OfType<JsonObject>()
-                    .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>()
-                    .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
-                ScientificQualificationRecords.AssessL5Dependencies(assessed, current);
-            }
-            if (wsl && assessed.OfType<JsonObject>().Any(item => item["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
+            var records = ScientificQualificationRecords.Assess(
+                ScientificQualificationRecords.Verify(directory, result), source,
+                ScientificSageNotebookQualificationEnvironment(directory, result, environment));
+            if (records.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() is "L4" or "L5"))
             {
                 var summary = ScientificQualificationSummary(profileId, "sage-wsl");
+                var currentL3 = summary["currentRecords"]?.AsArray().OfType<JsonObject>()
+                    .Where(item => item["level"]?.GetValue<string>() == "L3")
+                    .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>()
+                    .ToHashSet(StringComparer.Ordinal) ?? new();
                 var currentL4 = summary["currentRecords"]?.AsArray().OfType<JsonObject>()
                     .Where(item => item["level"]?.GetValue<string>() == "L4")
                     .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>()
-                    .ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>(StringComparer.Ordinal);
-                ScientificQualificationRecords.AssessSageL5Dependencies(assessed, currentL4,
-                    ScientificNotebookHistoryEvidence(directory)["state"]?.GetValue<string>());
+                    .ToHashSet(StringComparer.Ordinal) ?? new();
+                ScientificQualificationRecords.AssessSageL4Dependencies(records, currentL3);
+                ScientificQualificationRecords.AssessSageL5Dependencies(records, currentL4,
+                    result.GetProperty("recipeId").GetString() == "sage.notebook-handoff"
+                        ? ScientificNotebookHistoryEvidence(directory)["state"]?.GetValue<string>() : null);
             }
-            if (assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() == "L7"))
-            {
-                var importer = Path.Combine(ScientificL7Checkout(), "renderer", "src", "mesh", "surfaceMesh.ts");
-                ScientificQualificationRecords.AssessL7Consumer(assessed, File.Exists(importer) ? ScientificHash(importer) : null,
-                    ScientificCurrentVtkConsumerEnvironment(profileId));
-            }
-            if (assessed.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() == "L9"))
-            {
-                var checkout = ScientificL7Checkout();
-                var codec = Path.Combine(checkout, "src", "main", "python", "nativeCgalProtocol.ts");
-                ScientificQualificationRecords.AssessL9Consumer(assessed,
-                    ScientificCurrentMath3DProductSources(checkout), ScientificL6Digest(ScientificL9Contract()),
-                    File.Exists(codec) ? ScientificHash(codec) : null,
-                    ScientificCurrentMath3DVolumeSources(checkout), ScientificL6Digest(ScientificGmshVolumeL9Contract()));
-            }
-            view["qualifications"] = assessed;
+            view["qualifications"] = records;
         }
         if (result.GetProperty("recipeId").GetString() == "sage.notebook-handoff")
             view["notebookEvidence"] = ScientificNotebookHistoryEvidence(directory);
@@ -126,35 +125,31 @@ public partial class Form1
 
     private static object ScientificHistoryList(string profileId)
     {
-        var root = Path.Combine(ScientificDataRoot, "runs");
-        if (!Directory.Exists(root)) return Array.Empty<object>();
         var entries = new List<object>();
-        foreach (var directory in new DirectoryInfo(root).EnumerateDirectories()
-            .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$"))
-            .OrderByDescending(item => item.LastWriteTimeUtc).Take(500))
+        foreach (var root in ScientificHistoryRoots())
         {
-            try
+            if (!Directory.Exists(root)) continue;
+            foreach (var folder in new DirectoryInfo(root).EnumerateDirectories()
+                .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$"))
+                .OrderByDescending(item => item.LastWriteTimeUtc).Take(500))
             {
-                var result = ScientificHistoryReadDirectory(profileId, directory.Name).Result;
-                var artifacts = result.TryGetProperty("artifacts", out var files) && files.ValueKind == JsonValueKind.Array ? files.GetArrayLength() : 0;
-                entries.Add(new
+                try
                 {
-                    jobId = result.GetProperty("runId").GetString(),
-                    runtimeId = result.GetProperty("runtimeId").GetString(),
-                    recipeId = result.GetProperty("recipeId").GetString(),
-                    testCaseId = result.TryGetProperty("testCaseId", out var testCase) ? testCase.GetString() : null,
-                    state = result.GetProperty("state").GetString(),
-                    durationMs = result.GetProperty("durationMs").GetInt64(),
-                    finishedAtUtc = File.GetLastWriteTimeUtc(Path.Combine(directory.FullName, "results.json")),
-                    meshArtifactCount = files.ValueKind == JsonValueKind.Array ? files.EnumerateArray().Count(item => ScientificMeshExtensions.Contains(Path.GetExtension(item.GetProperty("path").GetString() ?? "").ToLowerInvariant())) : 0,
-                    thumbnailPath = result.GetProperty("state").GetString() == "succeeded" && files.ValueKind == JsonValueKind.Array
-                        ? files.EnumerateArray().Select(item => item.GetProperty("path").GetString()).FirstOrDefault(path => path != null && path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) : null,
-                    artifactCount = artifacts
-                });
-            }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
-            {
-                Debug.WriteLine($"Skipping invalid Scientific history entry: {exception.Message}");
+                    var (directory, result) = ScientificHistoryReadAt(profileId, root, folder.Name);
+                    entries.Add(new
+                    {
+                        jobId = result.GetProperty("runId").GetString(), runtimeId = "sage-wsl",
+                        recipeId = result.GetProperty("recipeId").GetString(),
+                        state = result.GetProperty("state").GetString(),
+                        durationMs = result.TryGetProperty("durationMs", out var duration) ? duration.GetInt64() : 0,
+                        finishedAtUtc = File.GetLastWriteTimeUtc(Path.Combine(directory, "results.json")),
+                        artifactCount = result.TryGetProperty("artifacts", out var artifacts)
+                            && artifacts.ValueKind == JsonValueKind.Array ? artifacts.GetArrayLength() : 0
+                    });
+                }
+                catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException
+                    or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+                { Debug.WriteLine($"Skipping invalid Sage history entry: {exception.Message}"); }
             }
         }
         return entries;
@@ -163,204 +158,88 @@ public partial class Form1
     private JsonObject ScientificQualificationSummary(string profileId, string runtimeId)
     {
         ScientificProviderRegistry.Get(runtimeId);
-        var root = Path.Combine(ScientificDataRoot, "runs");
-        if (!Directory.Exists(root)) return ScientificQualificationRecords.Summarize(runtimeId, Array.Empty<JsonObject>());
-        var wsl = runtimeId == "sage-wsl";
-        var wslEvidence = wsl ? ScientificSageCurrentEvidence(90000) : null;
+        var wslEvidence = ScientificSageCurrentEvidence(90000);
         var runs = new List<JsonObject>();
-        var runDirectories = new Dictionary<JsonObject, string>();
-        foreach (var folder in new DirectoryInfo(root).EnumerateDirectories()
-            .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$"))
-            .OrderByDescending(item => item.LastWriteTimeUtc))
+        var directories = new Dictionary<JsonObject, string>();
+        foreach (var root in ScientificHistoryRoots())
         {
-            try
+            if (!Directory.Exists(root)) continue;
+            foreach (var folder in new DirectoryInfo(root).EnumerateDirectories()
+                .Where(item => Regex.IsMatch(item.Name, "^[0-9a-f]{32}$"))
+                .OrderByDescending(item => item.LastWriteTimeUtc))
             {
-                var (directory, result) = ScientificHistoryReadDirectory(profileId, folder.Name);
-                if (result.GetProperty("runtimeId").GetString() != runtimeId) continue;
-                var run = new JsonObject { ["runId"] = result.GetProperty("runId").GetString(),
-                    ["runtimeId"] = runtimeId, ["recipeId"] = result.GetProperty("recipeId").GetString(),
-                    ["state"] = result.GetProperty("state").GetString(),
-                    ["finishedAtUtc"] = File.GetLastWriteTimeUtc(Path.Combine(directory, "results.json")).ToString("O") };
-                if (result.GetProperty("state").GetString() == "succeeded"
-                    && result.TryGetProperty("qualificationSha256", out _))
+                try
                 {
-                    var source = ScientificRunFingerprint.AssessSourceDrift(directory, ScientificSourceRoot, AppContext.BaseDirectory);
-                    var environment = ScientificRunFingerprint.AssessEnvironmentDrift(directory, AppContext.BaseDirectory,
-                        ScientificReportPath(), wsl ? Environment.GetEnvironmentVariable("MATH3D_WSL_DISTRO") ?? "Ubuntu" : null,
-                        wslEvidence);
-                    run["qualifications"] = ScientificQualificationRecords.Assess(
-                        ScientificQualificationRecords.Verify(directory, result), source,
-                        ScientificSageNotebookQualificationEnvironment(directory, result, environment));
+                    var (directory, result) = ScientificHistoryReadAt(profileId, root, folder.Name);
+                    var run = new JsonObject
+                    {
+                        ["runId"] = result.GetProperty("runId").GetString(), ["runtimeId"] = runtimeId,
+                        ["recipeId"] = result.GetProperty("recipeId").GetString(),
+                        ["state"] = result.GetProperty("state").GetString(),
+                        ["finishedAtUtc"] = File.GetLastWriteTimeUtc(Path.Combine(directory, "results.json")).ToString("O")
+                    };
+                    if (run["state"]?.GetValue<string>() == "succeeded"
+                        && result.TryGetProperty("qualificationSha256", out _))
+                    {
+                        var source = ScientificRunFingerprint.AssessSourceDrift(directory, ScientificSourceRoot, AppContext.BaseDirectory);
+                        var environment = ScientificRunFingerprint.AssessEnvironmentDrift(directory, AppContext.BaseDirectory,
+                            ScientificReportPath(), ScientificSageDistro(), wslEvidence);
+                        run["qualifications"] = ScientificQualificationRecords.Assess(
+                            ScientificQualificationRecords.Verify(directory, result), source,
+                            ScientificSageNotebookQualificationEnvironment(directory, result, environment));
+                    }
+                    runs.Add(run); directories.Add(run, directory);
                 }
-                runs.Add(run);
-                runDirectories.Add(run, directory);
-            }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException
-                or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
-            {
-                Debug.WriteLine($"Skipping invalid Scientific qualification run: {exception.Message}");
+                catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException
+                    or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+                { Debug.WriteLine($"Skipping invalid Sage qualification: {exception.Message}"); }
             }
         }
-        // Sage L4 depends on the current managed L3 record for each exact capability.
-        if (wsl)
-        {
-            var currentL3 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-                .Where(record => record["status"]?.GetValue<string>() == "current"
-                    && record["level"]?.GetValue<string>() == "L3"
-                    && record["evidenceId"]?.GetValue<string>() == "sage.exact-suite")
-                .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var run in runs)
-                if (run["qualifications"] is JsonArray records)
-                    ScientificQualificationRecords.AssessSageL4Dependencies(records, currentL3);
-            var currentL4 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-                .Where(record => record["status"]?.GetValue<string>() == "current"
-                    && record["level"]?.GetValue<string>() == "L4"
-                    && record["evidenceId"]?.GetValue<string>() == "sage.exact-reproducibility")
-                .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var run in runs)
-                if (run["qualifications"] is JsonArray records
-                    && records.OfType<JsonObject>().Any(record => record["evidenceId"]?.GetValue<string>() == "sage.jupyter-rational-consumer"))
-                {
-                    var notebook = ScientificNotebookHistoryEvidence(runDirectories[run]);
-                    ScientificQualificationRecords.AssessSageL5Dependencies(records, currentL4,
-                        notebook["state"]?.GetValue<string>());
-                }
-            return ScientificQualificationRecords.Summarize(runtimeId, runs);
-        }
-        var lowerIds = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-            .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() is "L0" or "L1" or "L2" or "L3" or "L4")
-            .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
-        foreach (var run in runs)
-            if (run["qualifications"] is JsonArray records) ScientificQualificationRecords.AssessL5Dependencies(records, lowerIds, includeL6: false, includeL7: false, includeL8: false, includeL9: false);
-        lowerIds.UnionWith(runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-            .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() == "L5")
-            .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>());
-        foreach (var run in runs)
-            if (run["qualifications"] is JsonArray records) ScientificQualificationRecords.AssessL5Dependencies(records, lowerIds, includeL7: false, includeL8: false, includeL9: false);
-        lowerIds.UnionWith(runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-            .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() == "L6")
-            .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>());
-        var importerPath = Path.Combine(ScientificL7Checkout(), "renderer", "src", "mesh", "surfaceMesh.ts");
-        var importerHash = File.Exists(importerPath) ? ScientificHash(importerPath) : null;
-        var vtkConsumerEnvironment = runtimeId is "cgal-win-conda" or "gmsh-win-conda"
-            ? ScientificCurrentVtkConsumerEnvironment(profileId) : null;
+        var currentL3 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
+            .Where(item => item["status"]?.GetValue<string>() == "current" && item["level"]?.GetValue<string>() == "L3")
+            .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var run in runs)
             if (run["qualifications"] is JsonArray records)
-            {
-                ScientificQualificationRecords.AssessL5Dependencies(records, lowerIds, includeL8: false, includeL9: false);
-                ScientificQualificationRecords.AssessL7Consumer(records, importerHash, vtkConsumerEnvironment);
-            }
-        lowerIds.UnionWith(runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-            .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() == "L7")
-            .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>());
+                ScientificQualificationRecords.AssessSageL4Dependencies(records, currentL3);
+        var currentL4 = runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
+            .Where(item => item["status"]?.GetValue<string>() == "current" && item["level"]?.GetValue<string>() == "L4")
+            .Select(item => item["recordId"]?.GetValue<string>()).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var run in runs)
-            if (run["qualifications"] is JsonArray records)
-                ScientificQualificationRecords.AssessL5Dependencies(records, lowerIds, includeL9: false);
-        lowerIds.UnionWith(runs.SelectMany(run => run["qualifications"]?.AsArray().OfType<JsonObject>() ?? [])
-            .Where(record => record["status"]?.GetValue<string>() == "current" && record["level"]?.GetValue<string>() == "L8")
-            .Select(record => record["recordId"]?.GetValue<string>()).OfType<string>());
-        var productSources = runtimeId is "cgal-win-conda" or "gmsh-win-conda"
-            ? ScientificCurrentMath3DProductSources(ScientificL7Checkout()) : null;
-        var productContract = ScientificL6Digest(ScientificL9Contract());
-        var codecPath = Path.Combine(ScientificL7Checkout(), "src", "main", "python", "nativeCgalProtocol.ts");
-        var codecHash = File.Exists(codecPath) ? ScientificHash(codecPath) : null;
-        foreach (var run in runs)
-            if (run["qualifications"] is JsonArray records)
-            {
-                ScientificQualificationRecords.AssessL5Dependencies(records, lowerIds);
-                ScientificQualificationRecords.AssessL9Consumer(records, productSources, productContract, codecHash,
-                    runtimeId == "gmsh-win-conda" ? ScientificCurrentMath3DVolumeSources(ScientificL7Checkout()) : null,
-                    ScientificL6Digest(ScientificGmshVolumeL9Contract()));
-            }
+            if (run["qualifications"] is JsonArray records
+                && records.OfType<JsonObject>().Any(item => item["level"]?.GetValue<string>() == "L5"))
+                ScientificQualificationRecords.AssessSageL5Dependencies(records, currentL4,
+                    ScientificNotebookHistoryEvidence(directories[run])["state"]?.GetValue<string>());
         return ScientificQualificationRecords.Summarize(runtimeId, runs);
-    }
-
-    private static string? ScientificCurrentVtkConsumerEnvironment(string profileId)
-    {
-        try
-        {
-            var captured = ScientificRunFingerprint.Capture("vtk-win-conda", profileId, ScientificSourceRoot,
-                AppContext.BaseDirectory, ScientificReportPath());
-            return captured["environment"]?["condaPackageRecords"]?["state"]?.GetValue<string>() == "recorded"
-                ? ScientificL6Digest(captured["environment"]) : null;
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or JsonException
-            or UnauthorizedAccessException or KeyNotFoundException) { return null; }
     }
 
     private static object ScientificHistoryOpen(string profileId, JsonElement request, string action)
     {
-        var jobId = request.GetProperty("jobId").GetString() ?? "";
-        var (directory, result) = ScientificHistoryFind(profileId, jobId);
-        var executable = "explorer.exe";
+        var (directory, result) = ScientificHistoryFind(profileId, request.GetProperty("jobId").GetString() ?? "");
         string path;
         if (action == "history-open-log")
         {
             path = ScientificScopedFile(directory, "full.log");
-            if (!File.Exists(path)) throw new InvalidOperationException("Full log is unavailable for this run.");
-            executable = "notepad.exe";
+            if (!File.Exists(path)) throw new InvalidOperationException("Full log is unavailable.");
         }
         else if (action is "history-reveal-artifact" or "history-open-artifact")
         {
             var relative = request.GetProperty("artifactPath").GetString() ?? "";
             path = ScientificArtifactFiles.ResolveRegistered(directory, result, relative);
-            if (action == "history-open-artifact")
-            {
-                if (!ScientificMeshExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()) && Path.GetExtension(path).ToLowerInvariant() != ".png")
-                    throw new InvalidOperationException("Open supports registered mesh and PNG artifacts only.");
-                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-                return new { path };
-            }
         }
         else path = directory;
-        var start = new ProcessStartInfo(executable) { UseShellExecute = true };
-        if (action == "history-reveal-artifact") start.ArgumentList.Add("/select,");
-        start.ArgumentList.Add(path);
-        Process.Start(start);
-        return new { path };
-    }
-
-    private static object ScientificHistoryThumbnail(string profileId, JsonElement selection)
-    {
-        var jobId = selection.GetProperty("jobId").GetString() ?? "";
-        var (directory, result) = ScientificHistoryFind(profileId, jobId);
-        var relative = selection.GetProperty("artifactPath").GetString() ?? "";
-        return new { jobId, artifactPath = relative, dataUrl = ScientificArtifactThumbnails.Create(directory, result, relative) };
-    }
-
-    private static object ScientificHistoryImagePreview(string profileId, JsonElement selection)
-    {
-        var jobId = selection.GetProperty("jobId").GetString() ?? "";
-        var (directory, result) = ScientificHistoryFind(profileId, jobId);
-        var relative = selection.GetProperty("artifactPath").GetString() ?? "";
-        return new { jobId, artifactPath = relative, image = ScientificArtifactFiles.ImagePreview(directory, result, relative) };
-    }
-
-    private async Task<object> ScientificHistoryPreviewAsync(string profileId, JsonElement selection)
-    {
-        var jobId = selection.GetProperty("jobId").GetString() ?? "";
-        var (directory, result) = ScientificHistoryFind(profileId, jobId);
-        if (result.GetProperty("state").GetString() != "succeeded")
-            throw new InvalidOperationException("Only successful runs have previewable output artifacts.");
-        var requestPath = ScientificScopedFile(directory, "request.json");
-        if (!File.Exists(requestPath) || new FileInfo(requestPath).Length > 1048576)
-            throw new InvalidOperationException("The saved request is unavailable for this run.");
-        using var document = JsonDocument.Parse(File.ReadAllText(requestPath));
-        var definition = document.RootElement;
-        if (definition.GetProperty("runId").GetString() != jobId
-            || definition.GetProperty("profileId").GetString() != profileId
-            || definition.GetProperty("runtimeId").GetString() != result.GetProperty("runtimeId").GetString()
-            || definition.GetProperty("recipeId").GetString() != result.GetProperty("recipeId").GetString())
-            throw new InvalidOperationException("Saved request and result do not match.");
-        var job = new ScientificJob
+        if (action == "history-open-artifact")
         {
-            Id = jobId, ProfileId = profileId, RuntimeId = result.GetProperty("runtimeId").GetString() ?? "",
-            RecipeId = result.GetProperty("recipeId").GetString() ?? "", Directory = directory,
-            State = "succeeded", Request = definition.Clone(), Result = result
-        };
-        return await ScientificPreviewAsync(job, selection);
+            if (Path.GetExtension(path).ToLowerInvariant() is not (".json" or ".ipynb" or ".txt" or ".log" or ".png"))
+                throw new InvalidOperationException("This Sage artifact type cannot be opened directly.");
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        else
+        {
+            var executable = action == "history-open-log" ? "notepad.exe" : "explorer.exe";
+            var start = new ProcessStartInfo(executable) { UseShellExecute = true };
+            if (action == "history-reveal-artifact") start.ArgumentList.Add("/select,");
+            start.ArgumentList.Add(path); Process.Start(start);
+        }
+        return new { path };
     }
 }

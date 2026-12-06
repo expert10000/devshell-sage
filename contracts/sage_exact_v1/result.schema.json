@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.devshell-sage.local/sage-exact/v1/result.schema.json",
+  "title": "Sage exact worker result",
+  "type": "object",
+  "required": ["schemaVersion", "runId", "runtimeId", "recipeId", "operation", "state", "exitCode", "result", "diagnostics", "artifacts", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string" },
+    "runtimeId": { "const": "sage-wsl" },
+    "recipeId": { "const": "sage.exact.v1" },
+    "operation": { "enum": ["rational.add", "polynomial.factor", "matrix.solve", "number-field.quadratic.inspect"] },
+    "state": { "enum": ["succeeded", "failed", "timed-out", "cancelled"] },
+    "exitCode": { "type": ["integer", "null"] },
+    "result": { "type": ["object", "null"] },
+    "diagnostics": { "type": "array", "items": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } },
+    "artifacts": { "const": [] },
+    "provenance": { "type": "object", "required": ["requestSha256", "workerSha256"] }
+  },
+  "allOf": [
+    { "if": { "properties": { "state": { "const": "succeeded" } } }, "then": { "properties": { "exitCode": { "const": 0 }, "result": { "type": "object" }, "diagnostics": { "const": [] } } } },
+    { "if": { "properties": { "state": { "const": "failed" } } }, "then": { "properties": { "result": { "const": null }, "diagnostics": { "minItems": 1 } } } }
+  ]
+}

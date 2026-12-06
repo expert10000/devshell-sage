@@ -11,9 +11,21 @@ public partial class Form1
         JsonObject State(string state, string detail) => new() { ["state"] = state, ["detail"] = detail };
         try
         {
-            var project = _workspace.Projects?.FirstOrDefault(item => item.Id == "jupyter-studio");
-            if (project?.Service?.Kind != "jupyter") return State("unknown", "The active profile has no Jupyter service.");
-            var python = ExpandProjectValue(project, project.Service.Python);
+            var python = SageSetup.Load().JupyterPython;
+            if (python.Length == 0)
+            {
+                var project = _workspace.Projects?.FirstOrDefault(item => item.Id == "jupyter-studio");
+                if (project?.Service?.Kind == "jupyter") python = ExpandProjectValue(project, project.Service.Python);
+            }
+            if (python.Length == 0)
+            {
+                var savedRecord = Path.Combine(directory, "handoff", "results.json");
+                if (File.Exists(savedRecord) && new FileInfo(savedRecord).Length <= 1048576)
+                {
+                    using var document = JsonDocument.Parse(File.ReadAllText(savedRecord));
+                    python = document.RootElement.GetProperty("python").GetProperty("executable").GetString() ?? "";
+                }
+            }
             if (!Path.IsPathFullyQualified(python) || !File.Exists(python))
                 return State("unknown", "The configured Jupyter interpreter is unavailable.");
             var output = Path.Combine(directory, "handoff");

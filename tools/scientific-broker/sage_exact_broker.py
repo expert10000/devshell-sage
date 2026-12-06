@@ -29,7 +29,9 @@ CASES = {case_id: (capability, operation, parameters, rejection)
          for case_id, capability, operation, parameters, rejection in QUALIFY.CASES}
 SOURCES = ('tools/scientific-sage-wsl.py', 'tools/scientific-sage-worker.py',
            'tools/scientific-sage-qualify.py', 'tools/scientific-broker/sage_exact_broker.py',
-           'tools/scientific-broker/broker.py', 'tools/scientific-broker/source_snapshot.py')
+           'tools/scientific-broker/sage_broker.py', 'tools/scientific-broker/source_snapshot.py',
+           'contracts/sage_exact_v1/request.schema.json', 'contracts/sage_exact_v1/result.schema.json',
+           'contracts/sage_exact_v1/__init__.py')
 ARTIFACTS = ('results.json', 'worker-request.json')
 HEX = re.compile(r'^[0-9a-f]{64}$')
 COMMIT = re.compile(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$')

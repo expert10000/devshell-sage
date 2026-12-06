@@ -221,6 +221,9 @@ public static partial class ScientificQualificationRecords
 
     private static string? SageConsumerHash(string directory, JsonObject result)
     {
+        if (result["sageConsumerEvidence"]?["capabilityId"]?.GetValue<string>() is
+            "math.polynomial.factor" or "math.matrix.solve")
+            return SageAdditionalConsumerHash(directory, result);
         try
         {
             if (result["runtimeId"]?.GetValue<string>() != "sage-wsl"
@@ -260,7 +263,8 @@ public static partial class ScientificQualificationRecords
             var copied = JsonNode.Parse(File.ReadAllText(Path.Combine(handoff, "sage-result.json"))) as JsonObject;
             var requestPath = Path.Combine(handoff, "sage-request.json");
             var request = JsonNode.Parse(File.ReadAllText(requestPath)) as JsonObject;
-            if (copied?["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+            if (copied == null || request == null
+                || copied["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
                 || SageFileHash(Path.Combine(handoff, "sage-result.json")) != evidence["sageResultSha256"]?.GetValue<string>()
                 || copied?["provenance"]?["requestSha256"]?.GetValue<string>() != SageFileHash(requestPath)
                 || copied?["result"]?["sum"]?["numerator"]?.GetValue<string>() != "1"
@@ -278,5 +282,67 @@ public static partial class ScientificQualificationRecords
         {
             return null;
         }
+    }
+
+    private static string? SageAdditionalConsumerHash(string directory, JsonObject result)
+    {
+        try
+        {
+            var evidence = result["sageConsumerEvidence"] as JsonObject;
+            var operation = evidence?["operation"]?.GetValue<string>();
+            var capability = evidence?["capabilityId"]?.GetValue<string>();
+            var (resultType, notebookVersion) = operation switch
+            {
+                "polynomial.factor" when capability == "math.polynomial.factor" => ("polynomial", 2),
+                "matrix.solve" when capability == "math.matrix.solve" => ("matrix-solution", 3),
+                _ => ((string?)null, 0)
+            };
+            if (resultType == null || result["runtimeId"]?.GetValue<string>() != "sage-wsl"
+                || result["recipeId"]?.GetValue<string>() != "sage.notebook-handoff"
+                || result["state"]?.GetValue<string>() != "succeeded"
+                || evidence?["verdict"]?.GetValue<string>() != "verified-typed-handoff"
+                || evidence["lowerQualification"]?["records"] is not JsonArray lower || lower.Count != 1
+                || lower[0]?["capabilityId"]?.GetValue<string>() != capability
+                || lower[0]?["recordId"]?.GetValue<string>() is not { Length: 64 }) return null;
+            var handoff = Path.Combine(directory, "handoff");
+            var recordPath = Path.Combine(handoff, "results.json");
+            var sealPath = recordPath + ".sha256";
+            if (!File.Exists(recordPath) || !File.Exists(sealPath)
+                || new FileInfo(recordPath).Length > 1048576 || new FileInfo(sealPath).Length > 128
+                || SageFileHash(recordPath) != evidence["notebookRecordSha256"]?.GetValue<string>()
+                || File.ReadAllText(sealPath).Trim() != SageFileHash(recordPath)) return null;
+            var record = JsonNode.Parse(File.ReadAllText(recordPath)) as JsonObject;
+            if (record?["kind"]?.GetValue<string>() != $"sage.jupyter.typed-handoff.v{notebookVersion}"
+                || record["schemaVersion"]?.GetValue<int>() != notebookVersion
+                || record["operation"]?.GetValue<string>() != operation
+                || record["state"]?.GetValue<string>() != "succeeded"
+                || record["runId"]?.GetValue<string>() != result["runId"]?.GetValue<string>()
+                || record["sageRunId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+                || record["result"]?["type"]?.GetValue<string>() != resultType
+                || record["hashes"]?["executed.ipynb"]?.GetValue<string>() != evidence["executedNotebookSha256"]?.GetValue<string>())
+                return null;
+            foreach (var name in new[] { "sage-result.json", "sage-request.json", "source.ipynb",
+                "executed.ipynb", "kernels/sage-handoff/kernel.json" })
+            {
+                var path = Path.Combine(handoff, name.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(path) || new FileInfo(path).Length > 2097152
+                    || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)
+                    || SageFileHash(path) != record["hashes"]?[name]?.GetValue<string>()) return null;
+            }
+            var copied = JsonNode.Parse(File.ReadAllText(Path.Combine(handoff, "sage-result.json"))) as JsonObject;
+            var requestPath = Path.Combine(handoff, "sage-request.json");
+            var request = JsonNode.Parse(File.ReadAllText(requestPath)) as JsonObject;
+            if (copied?["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()
+                || copied["operation"]?.GetValue<string>() != operation
+                || copied["state"]?.GetValue<string>() != "succeeded"
+                || copied["result"]?["verified"]?.GetValue<bool>() != true
+                || SageFileHash(Path.Combine(handoff, "sage-result.json")) != evidence["sageResultSha256"]?.GetValue<string>()
+                || copied["provenance"]?["requestSha256"]?.GetValue<string>() != SageFileHash(requestPath)
+                || request["operation"]?.GetValue<string>() != operation
+                || request["runId"]?.GetValue<string>() != evidence["sageRunId"]?.GetValue<string>()) return null;
+            return Digest(evidence.ToJsonString() + "|" + SageFileHash(recordPath));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or System.Text.Json.JsonException) { return null; }
     }
 }
