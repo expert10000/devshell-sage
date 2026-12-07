@@ -14,8 +14,8 @@ const examples: Record<SageOperation, string> = {
 }
 
 export function ScientificSagePanel({ native }: { native: ReturnType<typeof useScientificRuntime> }) {
-  const [operation, setOperation] = useState<SageOperation>('rational.add')
-  const [parameters, setParameters] = useState(examples['rational.add'])
+  const [operation, setOperation] = useState<SageOperation>('polynomial.factor')
+  const [parameters, setParameters] = useState(examples['polynomial.factor'])
   const [inputError, setInputError] = useState('')
   const [lastCommand, setLastCommand] = useState('')
   const [jupyterPython, setJupyterPython] = useState('')
@@ -64,9 +64,9 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
       <section className="sage-command-output" aria-label="Sage command output">
         <header><span className="sage-eyebrow">LIVE OUTPUT</span><h4>{job ? job.recipeId : 'Ready for a command'}</h4>{lastCommand && <code>{lastCommand}</code>}</header>
         {inputError && <p role="alert" className="sage-output-error">{inputError}</p>}
-        {!job && <div className="sage-output-empty"><strong>Results appear here</strong><p>Try <code>2+2</code> and press Enter. Sage will show the exact value, a table when useful, and a plot only when the result has a defined 2D view.</p></div>}
+        {!job && <div className="sage-output-empty"><strong>Polynomial example ready</strong><p>The prompt is prefilled with <code>factor x^2 - 1</code>. Run it to see exact factors, a table, and a 2D plot. The example is input only; this pane shows results after Sage runs.</p></div>}
         {job?.state === 'running' && <p role="status">Running {job.recipeId} · {job.stage ?? 'starting'}…</p>}
-        {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.state === 'succeeded' && exact.result != null && <SageResultBoard operation={exact.operation ?? operation} value={exact.result} runId={exact.runId} />}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
+        {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.state === 'succeeded' && exact.result != null && <SageResultBoard key={exact.runId} operation={exact.operation ?? operation} value={exact.result} runId={exact.runId} />}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
         {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}{handoff.sageConsumerEvidence && <p role="status">Managed L5 consumer evidence saved. See History for current status.</p>}</section>}
         {job?.error && <p role="alert">{job.error}</p>}
         {job?.log && <details><summary>Full command log</summary><pre aria-label="SageMath test log">{job.log}</pre></details>}

@@ -1,8 +1,8 @@
 # S3: Sage prompt, larger outputs, and result views
 
-Updated: 2026-12-06. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md).
+Updated: 2026-12-07. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md). The [next ten commits](sage-next-ten-commits.md) set the bounded delivery sequence.
 
-**Implementation status:** The first slice provides a large command workbench. Its prompt shows a live bounded typed preview, Enter/Run executes the resolved request, and the adjacent output pane shows status, a prominent exact answer, tables, and a polynomial 2D preview with exact samples. Recent-command recall/search/completion and read-only presentation remain available. History scrolls to the selected saved result. This slice does not yet create a versioned large-artifact manifest or a separately qualified plot artifact. The current four operations have no spatial 3D result.
+**Implementation status:** The command workbench now opens with a valid polynomial example and matching advanced typed data; opening the page does not execute it. The adjacent output pane shows explicit Summary, Table, 2D plot (when applicable), and Raw data tabs. The 2D view has grid labels, a marked sample, and an exact-value inspector for its 33 rational samples. Recent-command recall/search/completion and read-only presentation remain available. History scrolls to the selected saved result. This slice does not yet create a versioned large-artifact manifest or a separately qualified plot artifact. The current four operations have no spatial 3D result.
 
 ## Interaction references
 

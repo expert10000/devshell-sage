@@ -4,6 +4,7 @@ type Row = string[]
 type Table = { columns: string[]; rows: Row[]; caption: string }
 type Exact = { numerator: string; denominator: string }
 type Sample = { x: string; y: string; approximateX: number; approximateY: number }
+type ResultView = 'summary' | 'table' | 'plot' | 'raw'
 
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 const exact = (value: unknown): value is Exact => object(value) && typeof value.numerator === 'string' && typeof value.denominator === 'string'
@@ -70,6 +71,7 @@ function saveText(name: string, type: string, contents: string) {
 }
 
 function csvCell(value: string) { return `"${value.replace(/"/g, '""')}"` }
+function axisLabel(value: number) { return Math.abs(value) >= 1000 ? value.toExponential(1) : String(Number(value.toPrecision(3))) }
 
 export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved' }: {
   operation: string; value: unknown; runId: string; sourceStatus?: string
@@ -78,6 +80,8 @@ export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved
   const [page, setPage] = useState(0)
   const [sortColumn, setSortColumn] = useState<number | null>(null)
   const [descending, setDescending] = useState(false)
+  const [view, setView] = useState<ResultView>(operation === 'polynomial.factor' ? 'plot' : 'summary')
+  const [sampleIndex, setSampleIndex] = useState(16)
   const svg = useRef<SVGSVGElement>(null)
   const data = object(value) ? value : {}
   const table = tableFor(operation, data)
@@ -95,6 +99,14 @@ export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved
   const pages = Math.max(1, Math.ceil(rows.length / 12))
   const shown = rows.slice(Math.min(page, pages - 1) * 12, (Math.min(page, pages - 1) + 1) * 12)
   const samples = sampleState.samples
+  const views: { id: ResultView; label: string }[] = [
+    { id: 'summary', label: 'Summary' },
+    ...(table ? [{ id: 'table' as const, label: 'Table' }] : []),
+    ...(samples.length ? [{ id: 'plot' as const, label: '2D plot' }] : []),
+    { id: 'raw', label: 'Raw data' }
+  ]
+  const activeView = views.some(item => item.id === view) ? view : 'summary'
+  const activeSample = samples[Math.min(sampleIndex, samples.length - 1)]
   const minY = samples.length ? Math.min(...samples.map(item => item.approximateY)) : 0
   const maxY = samples.length ? Math.max(...samples.map(item => item.approximateY)) : 1
   const spread = Math.max(1, maxY - minY)
@@ -111,13 +123,22 @@ export function SageResultBoard({ operation, value, runId, sourceStatus = 'saved
     <header className="sage-result-board-header"><div><span className="sage-eyebrow">EXACT RESULT · {sourceStatus}</span><h4>{operation}</h4><small>Run {runId}</small></div><div className="sage-result-actions"><button type="button" onClick={() => setPresenting(!presenting)}>{presenting ? 'Close presentation' : 'Present'}</button>{table && <button type="button" onClick={() => {
       const lines = [['sourceRunId', 'operation', ...table.columns], ...rows.map(row => [runId, operation, ...row])]
       saveText(`sage-${runId.slice(0, 12)}.csv`, 'text/csv;charset=utf-8', lines.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n')
-    }}>Export CSV</button>}{samples.length > 0 && <button type="button" onClick={() => {
+    }}>Export CSV</button>}{activeView === 'plot' && samples.length > 0 && <button type="button" onClick={() => {
       if (svg.current) saveText(`sage-plot-${runId.slice(0, 12)}.svg`, 'image/svg+xml', new XMLSerializer().serializeToString(svg.current))
     }}>Export SVG</button>}</div></header>
-    {answer && <div className="sage-result-highlight"><span className="sage-eyebrow">ANSWER</span><strong>{answer}</strong></div>}
-    {table && <div className="sage-result-table"><table><caption>{table.caption}</caption><thead><tr>{table.columns.map((column, index) => <th key={column}><button type="button" onClick={() => { setSortColumn(index); setDescending(sortColumn === index && !descending); setPage(0) }}>{column}{sortColumn === index ? (descending ? ' ↓' : ' ↑') : ''}</button></th>)}</tr></thead><tbody>{shown.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody></table>{pages > 1 && <div className="sage-result-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page + 1} of {pages}</span><button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button></div>}</div>}
-    {samples.length > 0 && <figure className="sage-plot"><svg ref={svg} xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Polynomial sampled from exact coefficients" viewBox="0 0 600 280"><rect width="600" height="280" fill="#111c2c"/><path d="M40 40 V240" stroke="#8296aa" fill="none"/>{zeroInRange && <path d={`M40 ${zeroY} H560`} stroke="#8296aa" fill="none"/>}<path d="M300 40 V240" stroke="#41546a" fill="none"/><polyline points={samples.map(point).join(' ')} fill="none" stroke="#55d6c2" strokeWidth="3" strokeLinejoin="round"/><text x="545" y="260" fill="#e6edf5">x</text><text x="14" y="35" fill="#e6edf5">y</text>{zeroInRange && <text x="13" y={zeroY - 5} fill="#e6edf5">0</text>}</svg><figcaption>2D preview from 33 exact rational samples, x = −4…4. The horizontal axis marks y = 0 when it is in range. The plot is a view of this result, not a new qualification.</figcaption><details><summary>Exact sample table</summary><div className="sage-result-table"><table><thead><tr><th>x</th><th>f(x)</th></tr></thead><tbody>{samples.map(item => <tr key={item.x}><td>{item.x}</td><td>{item.y}</td></tr>)}</tbody></table></div></details></figure>}
-    {sampleState.error && <p role="status">2D view unavailable: {sampleState.error}</p>}
-    <details><summary>Raw typed result</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
+    <div className="sage-result-tabs" role="tablist" aria-label="Result views" onKeyDown={event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      const current = views.findIndex(item => item.id === activeView)
+      const next = views[(current + (event.key === 'ArrowRight' ? 1 : -1) + views.length) % views.length]
+      setView(next.id)
+      document.getElementById(`sage-tab-${runId}-${next.id}`)?.focus()
+    }}>{views.map(item => <button key={item.id} id={`sage-tab-${runId}-${item.id}`} type="button" role="tab" aria-selected={activeView === item.id} aria-controls={`sage-panel-${runId}-${item.id}`} tabIndex={activeView === item.id ? 0 : -1} onClick={() => setView(item.id)}>{item.label}</button>)}</div>
+    <div id={`sage-panel-${runId}-${activeView}`} className="sage-result-view" role="tabpanel" aria-labelledby={`sage-tab-${runId}-${activeView}`} tabIndex={0}>
+      {activeView === 'summary' && <><div className="sage-result-highlight"><span className="sage-eyebrow">ANSWER</span><strong>{answer || 'Exact result saved'}</strong></div><p>{table?.caption ?? 'Typed Sage result'} · {sourceStatus} source · Run <code>{runId}</code>.</p><p>Choose Table or 2D plot to inspect a view of the same saved result. Switching views does not run Sage.</p>{sampleState.error && <p role="status">2D view unavailable: {sampleState.error}</p>}</>}
+      {activeView === 'table' && table && <div className="sage-result-table"><table><caption>{table.caption}</caption><thead><tr>{table.columns.map((column, index) => <th key={column}><button type="button" onClick={() => { setSortColumn(index); setDescending(sortColumn === index && !descending); setPage(0) }}>{column}{sortColumn === index ? (descending ? ' ↓' : ' ↑') : ''}</button></th>)}</tr></thead><tbody>{shown.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody></table>{pages > 1 && <div className="sage-result-pages"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page + 1} of {pages}</span><button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button></div>}</div>}
+      {activeView === 'plot' && samples.length > 0 && <figure className="sage-plot"><svg ref={svg} xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Polynomial sampled from exact coefficients" viewBox="0 0 600 280"><rect width="600" height="280" fill="#111c2c"/>{[-4, -2, 0, 2, 4].map(tick => <g key={tick}><path d={`M${40 + (tick + 4) * 65} 40 V240`} stroke={tick === 0 ? '#8296aa' : '#34465c'} fill="none"/><text x={40 + (tick + 4) * 65} y="261" fill="#e6edf5" textAnchor="middle" fontSize="12">{tick}</text></g>)}{[0, .5, 1].map(fraction => <path key={fraction} d={`M40 ${240 - fraction * 200} H560`} stroke="#34465c" fill="none"/>)}{zeroInRange && <path d={`M40 ${zeroY} H560`} stroke="#8296aa" fill="none"/>}<polyline points={samples.map(point).join(' ')} fill="none" stroke="#55d6c2" strokeWidth="3" strokeLinejoin="round"/><circle cx={40 + (activeSample.approximateX + 4) * 65} cy={240 - (activeSample.approximateY - minY) / spread * 200} r="6" fill="#ffd166" stroke="#111c2c" strokeWidth="2"/><text x="580" y="261" fill="#e6edf5" fontSize="12">x</text><text x="8" y="24" fill="#e6edf5" fontSize="12">f(x) ≈</text><text x="35" y="44" textAnchor="end" fill="#e6edf5" fontSize="11">{axisLabel(maxY)}</text><text x="35" y="241" textAnchor="end" fill="#e6edf5" fontSize="11">{axisLabel(minY)}</text></svg><div className="sage-plot-inspector"><label htmlFor={`sage-sample-${runId}`}>Inspect exact sample</label><input id={`sage-sample-${runId}`} type="range" min="0" max={samples.length - 1} value={sampleIndex} onChange={event => setSampleIndex(Number(event.target.value))}/><output htmlFor={`sage-sample-${runId}`}>x = {activeSample.x} · f(x) = {activeSample.y}</output></div><figcaption>2D preview from 33 exact rational samples, x = −4…4. Grid lines and the marked sample help inspect the saved polynomial. This view has no separate plot qualification yet.</figcaption><details><summary>All 33 exact samples</summary><div className="sage-result-table"><table><thead><tr><th>x</th><th>f(x)</th></tr></thead><tbody>{samples.map(item => <tr key={item.x}><td>{item.x}</td><td>{item.y}</td></tr>)}</tbody></table></div></details></figure>}
+      {activeView === 'raw' && <pre className="sage-result-raw">{JSON.stringify(value, null, 2)}</pre>}
+    </div>
   </section>
 }

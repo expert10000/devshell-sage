@@ -3203,7 +3203,7 @@
 .sage-prompt-preview strong { display: block; margin-top: 8px; }
 .sage-prompt-preview p { margin: 6px 0; font-size: 12px; }
 .sage-prompt-preview pre { max-height: 180px; overflow: auto; margin: 8px 0; }
-.sage-command-output { min-width: 0; min-height: 650px; max-height: 78vh; overflow: auto; padding: 20px; border: 1px solid var(--scientific-border); border-radius: 14px; background: var(--scientific-panel); }
+.sage-command-output { min-width: 0; min-height: 760px; padding: 20px; border: 1px solid var(--scientific-border); border-radius: 14px; background: var(--scientific-panel); }
 .sage-command-output > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; border-bottom: 1px solid var(--scientific-border); padding-bottom: 12px; margin-bottom: 16px; }
 .sage-command-output > header h4 { flex-basis: 100%; margin: 0; font-size: 20px; }
 .sage-command-output > header code { max-width: 100%; overflow-wrap: anywhere; color: var(--scientific-muted); }
@@ -3217,7 +3217,7 @@
 .sage-advanced-request :is(select, textarea) { width: 100%; padding: 8px; color: var(--scientific-text); background: var(--scientific-control); border: 1px solid var(--scientific-border); border-radius: 8px; }
 .sage-notebook-actions label { display: grid; gap: 5px; margin: 10px 0; }
 .sage-notebook-actions input { width: 100%; padding: 8px; color: var(--scientific-text); background: var(--scientific-control); border: 1px solid var(--scientific-border); border-radius: 8px; }
-@container (max-width: 780px) { .sage-command-workbench { grid-template-columns: 1fr; } .sage-command-output { min-height: 440px; max-height: none; } }
+@container (max-width: 780px) { .sage-command-workbench { grid-template-columns: 1fr; } .sage-command-output { min-height: 440px; } }
 .sage-prompt-examples, .sage-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sage-prompt-examples button { font: 12px Consolas, monospace; }
 .sage-prompt details { margin-top: 12px; }
@@ -3229,6 +3229,13 @@
 .sage-result-board small { color: var(--scientific-muted); overflow-wrap: anywhere; }
 .sage-result-highlight { display: grid; gap: 5px; margin: 18px 0; padding: 18px; border-left: 4px solid var(--scientific-accent); border-radius: 8px; background: var(--scientific-selected); }
 .sage-result-highlight strong { font-size: clamp(24px, 3vw, 42px); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sage-result-tabs { display: flex; gap: 5px; overflow-x: auto; margin-top: 16px; border-bottom: 1px solid var(--scientific-border); }
+.sage-result-tabs button { flex: none; padding: 10px 13px; border: 0; border-bottom: 3px solid transparent; border-radius: 7px 7px 0 0; background: transparent; color: var(--scientific-muted); font-weight: 600; }
+.sage-result-tabs button[aria-selected="true"] { border-bottom-color: var(--scientific-accent); background: var(--scientific-selected); color: var(--scientific-text); }
+.sage-result-tabs button:focus-visible, .sage-result-view:focus-visible { outline: 2px solid var(--scientific-accent); outline-offset: -2px; }
+.sage-result-view { min-height: 170px; padding: 12px 0; }
+.sage-result-view > p { color: var(--scientific-muted); }
+.sage-result-raw { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .scientific-history-result { scroll-margin-top: 85px; }
 .sage-result-board.presenting { position: fixed; inset: 20px; z-index: 10000; margin: 0; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.8); }
 .sage-result-table { max-width: 100%; overflow: auto; margin: 16px 0; }
@@ -3240,6 +3247,9 @@
 .sage-plot { margin: 18px 0; }
 .sage-plot svg { width: 100%; max-width: 720px; height: auto; display: block; border-radius: 8px; }
 .sage-plot figcaption { margin-top: 8px; font-size: 12px; }
+.sage-plot-inspector { display: grid; grid-template-columns: auto minmax(100px, 1fr); align-items: center; gap: 8px 14px; max-width: 720px; margin-top: 12px; }
+.sage-plot-inspector input { width: 100%; accent-color: var(--scientific-accent); }
+.sage-plot-inspector output { grid-column: 1 / -1; padding: 9px 12px; border-radius: 7px; background: var(--scientific-selected); font: 600 14px Consolas, monospace; }
 @media (max-width: 620px) { .sage-prompt-line { flex-wrap: wrap; } .sage-prompt-line input { flex-basis: calc(100% - 60px); } .sage-prompt-line button { width: 100%; } .sage-result-board.presenting { inset: 0; border-radius: 0; } }
 
 .scientific-comparison-presets { margin: 14px 0 20px; padding: 16px; border: 1px solid var(--scientific-border); border-radius: 10px; background: rgba(100,130,140,.07); }

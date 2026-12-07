@@ -15,7 +15,7 @@ function savedPrompts(): string[] {
 export function SagePromptInput({ onExecute, busy, onError }: {
   onExecute: (value: ResolvedSagePrompt, command: string) => void; busy: boolean; onError: (message: string) => void
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState('factor x^2 - 1')
   const [recent, setRecent] = useState(savedPrompts)
   const [index, setIndex] = useState(-1)
   const [draft, setDraft] = useState('')
@@ -47,7 +47,7 @@ export function SagePromptInput({ onExecute, busy, onError }: {
   }
   return <section className="sage-prompt" aria-label="Sage prompt">
     <div className="sage-prompt-heading"><div><span className="sage-eyebrow">EXACT MATH · TYPED COMMANDS</span><h4>Sage prompt</h4></div><button type="button" onClick={() => setHelp(!help)} aria-expanded={help}>Help</button></div>
-    <p>Type an exact command. Its resolved request appears as you type; press Enter to run it in Sage.</p>
+    <p>A bounded polynomial example is ready. Review its typed request, then press Enter to run it in Sage. Nothing runs when this page opens.</p>
     <div className="sage-prompt-line"><span aria-hidden="true">sage&gt;</span><textarea aria-label="Sage command" maxLength={512} rows={5} value={text} placeholder="2+2\nadd 1/3 1/6\nfactor x^2 - 1" spellCheck={false}
       onChange={event => { setText(event.target.value); setIndex(-1); onError('') }}
       onKeyDown={event => {
