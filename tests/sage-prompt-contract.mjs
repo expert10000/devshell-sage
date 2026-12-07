@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { resolveSagePrompt, sageCommandCatalog } from '../DevShell/ui/dev-ui-react/src/SagePrompt.ts'
+import { resolveSagePrompt, sageCommandCatalog, sagePromptExamples } from '../DevShell/ui/dev-ui-react/src/SagePrompt.ts'
+import { sageCommandTree } from '../DevShell/ui/dev-ui-react/src/SageCommandCatalog.ts'
 
 const cases = [
   ['add 1/3 1/6', 'rational.add', { left: { numerator: '1', denominator: '3' }, right: { numerator: '1', denominator: '6' } }],
@@ -23,8 +24,19 @@ for (const [command, operation, parameters] of cases) {
   assert.equal(resolved.operation, operation)
   assert.deepEqual(resolved.parameters, parameters)
 }
-const operationByGroup = { 'Exact arithmetic': 'rational.add', Polynomials: 'polynomial.factor', 'Linear systems': 'matrix.solve', 'Quadratic field': 'number-field.quadratic.inspect' }
+const operationByGroup = Object.fromEntries(sageCommandTree.map(node => [node.group, node.operation]))
+assert.equal(new Set(sageCommandCatalog.map(item => item.command)).size, sageCommandCatalog.length, 'Commands must be unique')
+assert.equal(new Set(sageCommandTree.map(node => node.group)).size, sageCommandTree.length, 'Tree groups must be unique')
+for (const node of sageCommandTree) {
+  assert.ok(sageCommandCatalog.some(item => item.group === node.group), node.group)
+  assert.equal(new Set(node.families.map(family => family.label)).size, node.families.length, node.group)
+  for (const family of node.families) {
+    assert.ok(sageCommandCatalog.some(item => item.group === node.group && item.family === family.label), node.group + ' / ' + family.label)
+  }
+}
+for (const command of sagePromptExamples) assert.ok(sageCommandCatalog.some(item => item.command === command), command)
 for (const item of sageCommandCatalog) {
+  assert.ok(sageCommandTree.find(node => node.group === item.group)?.families.some(family => family.label === item.family), item.command)
   assert.equal(resolveSagePrompt(item.command).operation, operationByGroup[item.group], item.command)
 }
 

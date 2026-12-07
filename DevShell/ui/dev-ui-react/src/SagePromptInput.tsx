@@ -1,16 +1,14 @@
 import { useRef, useState } from 'react'
 import { resolveSagePrompt, sageCommandCatalog, sageOutputShapes, sagePromptExamples } from './SagePrompt'
 import type { ResolvedSagePrompt } from './SagePrompt'
-import type { SageCommandGroup } from './SageCommandCatalog'
+import { sageCommandTree } from './SageCommandCatalog'
 
 const storageKey = 'devshell.sage.recent-prompts.v1'
 const favoritesKey = 'devshell.sage.favorite-commands.v1'
 const commands = ['add', 'factor', 'solve', 'field']
-const catalogGroups: { id: 'All' | 'Favorites' | SageCommandGroup; label: string }[] = [
-  { id: 'All', label: 'All' }, { id: 'Favorites', label: 'Favorites' },
-  { id: 'Exact arithmetic', label: 'Arithmetic' }, { id: 'Polynomials', label: 'Polynomials' },
-  { id: 'Linear systems', label: 'Matrices' }, { id: 'Quadratic field', label: 'Fields' }
-]
+const starterCommands = new Set<string>(sagePromptExamples)
+const groupBranch = (group: string) => 'group:' + group
+const familyBranch = (group: string, family: string) => 'family:' + group + ':' + family
 
 function savedPrompts(): string[] {
   try {
@@ -36,16 +34,28 @@ export function SagePromptInput({ onExecute, busy, onError }: {
   const [search, setSearch] = useState(false)
   const [help, setHelp] = useState(false)
   const [catalogOpen, setCatalogOpen] = useState(true)
-  const [catalogGroup, setCatalogGroup] = useState<'All' | 'Favorites' | SageCommandGroup>('All')
+  const [catalogBranch, setCatalogBranch] = useState('start')
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(sageCommandTree.map(node => node.group))
   const [catalogSearch, setCatalogSearch] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
   const [favorites, setFavorites] = useState(savedFavorites)
   const input = useRef<HTMLTextAreaElement>(null)
   const catalog = useRef<HTMLDetailsElement>(null)
   const candidates = search ? recent.filter(item => item.toLowerCase().includes(text.toLowerCase())) : recent
+  const selectedGroup = sageCommandTree.find(node => catalogBranch === groupBranch(node.group) || catalogBranch.startsWith('family:' + node.group + ':'))
+  const selectedFamily = selectedGroup?.families.find(family => catalogBranch === familyBranch(selectedGroup.group, family.label))
+  const branchLabel = catalogBranch === 'start' ? 'Start here' : catalogBranch === 'all' ? 'All commands' : catalogBranch === 'favorites' ? 'Favorites' : selectedFamily?.label ?? selectedGroup?.label ?? 'Commands'
+  const branchDescription = catalogBranch === 'start' ? 'Four useful examples, one for each registered exact operation.'
+    : catalogBranch === 'all' ? 'Browse every literal example. Choose a task branch to narrow the list.'
+      : catalogBranch === 'favorites' ? 'Commands you saved on this device for quick reuse.'
+        : selectedFamily?.description ?? selectedGroup?.description ?? ''
+  const selectBranch = (branch: string) => { setCatalogBranch(branch); setCatalogSearch('') }
+  const toggleGroup = (group: string) => setExpandedGroups(current => current.includes(group) ? current.filter(item => item !== group) : [...current, group])
   const catalogMatches = sageCommandCatalog.filter(item =>
-    (catalogGroup === 'All' || (catalogGroup === 'Favorites' ? favorites.includes(item.command) : item.group === catalogGroup))
-    && `${item.group} ${item.command} ${item.note} ${item.style ?? ''}`.toLowerCase().includes(catalogSearch.trim().toLowerCase()))
+    (catalogBranch === 'all' || (catalogBranch === 'start' && starterCommands.has(item.command))
+      || (catalogBranch === 'favorites' && favorites.includes(item.command))
+      || catalogBranch === groupBranch(item.group) || catalogBranch === familyBranch(item.group, item.family))
+    && (item.group + ' ' + item.family + ' ' + item.command + ' ' + item.note + ' ' + (item.style ?? '')).toLowerCase().includes(catalogSearch.trim().toLowerCase()))
   const loadCommand = (command: string) => { setText(command); setIndex(-1); onError(''); input.current?.focus() }
   const copyCommand = async (command: string) => {
     try { await navigator.clipboard.writeText(command); setCopyStatus(`Copied: ${command}`) }
@@ -104,19 +114,36 @@ export function SagePromptInput({ onExecute, busy, onError }: {
     </section>
     <div className="sage-prompt-examples">{sagePromptExamples.map(example => <button key={example} type="button" onClick={() => loadCommand(example)}>{example}</button>)}</div>
     <details ref={catalog} className="sage-command-catalog" open={catalogOpen} onToggle={event => setCatalogOpen(event.currentTarget.open)}>
-      <summary>Command library · {sageCommandCatalog.length} examples</summary>
-      <p>Search bounded exact commands, save favorites, or copy a literal command. MATLAB-like forms use literals only; there is no variable workspace.</p>
+      <summary>Command tree · {sageCommandCatalog.length} examples</summary>
+      <p>Choose an exact task, then use or copy a literal command. Each leaf previews one typed request before Run.</p>
       <div className="sage-catalog-controls">
-        <label>Find a command <input type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Try factor, cubic, backslash, rational…" /></label>
-        <div className="sage-catalog-filters" aria-label="Command categories">{catalogGroups.map(group => <button key={group.id} type="button" aria-pressed={catalogGroup === group.id} onClick={() => setCatalogGroup(group.id)}>{group.label}<span>{group.id === 'All' ? sageCommandCatalog.length : group.id === 'Favorites' ? favorites.length : sageCommandCatalog.filter(item => item.group === group.id).length}</span></button>)}</div>
-        <div className="sage-catalog-meta"><strong>{catalogMatches.length} commands</strong><span>One command per run · exact v1</span></div>
+        <label>Find within this branch <input type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Try cubic, rational, backslash…" /></label>
         <p role="status" aria-live="polite" className="sage-catalog-status">{copyStatus}</p>
       </div>
-      <div className="sage-command-catalog-list"><ul>{catalogMatches.map(item => <li key={item.command}>
-        <div className="sage-catalog-card-top"><span>{item.group}</span>{item.style && <em>{item.style}</em>}<button type="button" className="sage-catalog-favorite" aria-label={`${favorites.includes(item.command) ? 'Remove favorite' : 'Save favorite'}: ${item.command}`} aria-pressed={favorites.includes(item.command)} onClick={() => toggleFavorite(item.command)}>{favorites.includes(item.command) ? '★' : '☆'}</button></div>
-        <code>{item.command}</code><small>{item.note}</small>
-        <div className="sage-command-catalog-actions"><button type="button" onClick={() => loadCommand(item.command)}>Use command</button><button type="button" onClick={() => void copyCommand(item.command)}>Copy</button></div>
-      </li>)}</ul>{catalogMatches.length === 0 && <p className="sage-catalog-empty">{catalogGroup === 'Favorites' ? 'No matching favorites yet. Save a command with the star.' : 'No matching commands. Try another operation or value.'}</p>}</div>
+      <div className="sage-catalog-browser">
+        <nav className="sage-command-tree" aria-label="Sage command tree">
+          <button type="button" aria-pressed={catalogBranch === 'start'} onClick={() => selectBranch('start')}><span>Start here</span><small>{starterCommands.size}</small></button>
+          <button type="button" aria-pressed={catalogBranch === 'favorites'} onClick={() => selectBranch('favorites')}><span>Favorites</span><small>{favorites.length}</small></button>
+          <button type="button" aria-pressed={catalogBranch === 'all'} onClick={() => selectBranch('all')}><span>All commands</span><small>{sageCommandCatalog.length}</small></button>
+          {sageCommandTree.map(node => <section key={node.group} className="sage-tree-group">
+            <div className="sage-tree-group-heading">
+              <button type="button" aria-pressed={catalogBranch === groupBranch(node.group)} onClick={() => selectBranch(groupBranch(node.group))}><span>{node.label}</span><small>{sageCommandCatalog.filter(item => item.group === node.group).length}</small></button>
+              <button type="button" aria-label={(expandedGroups.includes(node.group) ? 'Collapse ' : 'Expand ') + node.label} aria-expanded={expandedGroups.includes(node.group)} onClick={() => toggleGroup(node.group)}>{expandedGroups.includes(node.group) ? '−' : '+'}</button>
+            </div>
+            {expandedGroups.includes(node.group) && <ul>{node.families.map(family => <li key={family.label}>
+              <button type="button" aria-pressed={catalogBranch === familyBranch(node.group, family.label)} onClick={() => selectBranch(familyBranch(node.group, family.label))}><span>{family.label}</span><small>{sageCommandCatalog.filter(item => item.group === node.group && item.family === family.label).length}</small></button>
+            </li>)}</ul>}
+          </section>)}
+        </nav>
+        <section className="sage-catalog-content" aria-label="Sage command branch results">
+          <header><span className="sage-eyebrow">SELECTED BRANCH</span><strong>{selectedGroup && selectedFamily ? selectedGroup.label + ' / ' + branchLabel : branchLabel}</strong><p>{branchDescription}</p><small>{selectedGroup?.operation ?? 'Four exact v1 operations'} · {catalogMatches.length} matching commands</small></header>
+          <div className="sage-command-catalog-list"><ul>{catalogMatches.map(item => <li key={item.command}>
+            <div className="sage-catalog-card-top"><span>{item.group} / {item.family}</span>{item.style && <em>{item.style}</em>}<button type="button" className="sage-catalog-favorite" aria-label={(favorites.includes(item.command) ? 'Remove favorite: ' : 'Save favorite: ') + item.command} aria-pressed={favorites.includes(item.command)} onClick={() => toggleFavorite(item.command)}>{favorites.includes(item.command) ? '★' : '☆'}</button></div>
+            <code>{item.command}</code><small>{item.note}</small>
+            <div className="sage-command-catalog-actions"><button type="button" onClick={() => loadCommand(item.command)}>Use command</button><button type="button" onClick={() => void copyCommand(item.command)}>Copy</button></div>
+          </li>)}</ul>{catalogMatches.length === 0 && <p className="sage-catalog-empty">{catalogBranch === 'favorites' ? 'No matching favorites yet. Save a command with the star.' : 'No matching commands in this branch. Try another branch or search term.'}</p>}</div>
+        </section>
+      </div>
     </details>
     {help && <p role="note">Commands resolve to rational addition, polynomial factorization, matrix solving, or the pinned quadratic field. Fractions use <code>n/d</code>. Literal forms such as <code>factor(x^2 - 1)</code> and <code>mldivide([2 1;1 1],[5;3])</code> are accepted; variables and scripts are rejected. Paste up to 4096 characters; one command runs at a time. Enter runs; Shift+Enter adds a line; Up/Down recalls commands; Tab completes a command; Ctrl+R searches recent commands. No prompt text is executed as code.</p>}
     {recent.length > 0 && <details open={search || undefined}><summary>{search ? 'Search recent commands' : 'Recent commands'} ({candidates.length})</summary>{search && <p>Type to filter; press Up to recall. Escape closes search.</p>}<ul>{candidates.slice(0, 12).map(item => <li key={item}><button type="button" onClick={() => { setText(item); setIndex(-1); onError('') }}>{item}</button></li>)}</ul><button type="button" onClick={() => { setRecent([]); setIndex(-1); try { localStorage.removeItem(storageKey) } catch { /* Storage may be unavailable. */ } }}>Clear recent</button></details>}
