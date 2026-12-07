@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\contracts\sage_output_v1\SageOutputManifest.cs" Link="SageOutputManifest.cs" />
+    <Content Include="..\..\contracts\sage_output_v1\fixtures\minimal.json" Link="minimal.json" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage-output-manifest",
+  "runId": "0123456789abcdef0123456789abcdef",
+  "runtimeId": "sage-wsl",
+  "recipeId": "sage.exact.v1",
+  "source": {
+    "requestPath": "exact/request.json",
+    "requestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "resultPath": "exact/results.json",
+    "resultSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "limits": {
+    "maxArtifacts": 16,
+    "maxArtifactBytes": 16777216,
+    "maxRunBytes": 67108864,
+    "maxRowsPerArtifact": 100000,
+    "maxItemsPerArtifact": 100000,
+    "maxPreviewItems": 100
+  },
+  "artifacts": [
+    {
+      "id": "typed-result",
+      "path": "exact/results.json",
+      "mediaType": "application/json",
+      "viewType": "typed-result",
+      "schemaVersion": 1,
+      "bytes": 512,
+      "rowCount": 0,
+      "itemCount": 1,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "preview": { "mode": "inline", "pageSize": 1 }
+    }
+  ]
+}

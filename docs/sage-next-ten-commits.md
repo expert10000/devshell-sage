@@ -2,6 +2,8 @@
 
 Updated: 2026-12-07. This sequence starts after the prefilled prompt, result tabs, and inspectable 2D preview. Each item is one reviewable commit with its own gate. The desktop exact v1 contract and existing L3/L4/L5 evidence remain separate from view qualification.
 
+Status: commit 1 is implemented as a shared contract and rejection checks. Commit 2 is the first run-writing change; no existing run claims a manifest yet.
+
 | # | Proposed commit | Concrete change and gate |
 |---|---|---|
 | 1 | Define output manifest v1 | Add a typed manifest schema for run ID, source request and result hashes, content type, byte count, row/item count, view type, and schema version. Reject unknown versions and path traversal in contract checks. |

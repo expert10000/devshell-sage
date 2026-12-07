@@ -61,6 +61,8 @@
     <Content Include="..\contracts\sage_exact_v1\request.schema.json;..\contracts\sage_exact_v1\result.schema.json" Link="contracts\sage_exact_v1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\contracts\sage_exact_v1\__init__.py" Link="contracts\sage_exact_v1\__init__.py" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\contracts\sage_exact_v1\SageExactContract.cs" Link="SageExactContract.cs" />
+    <Compile Include="..\contracts\sage_output_v1\SageOutputManifest.cs" Link="SageOutputManifest.cs" />
+    <Content Include="..\contracts\sage_output_v1\manifest.schema.json" Link="contracts\sage_output_v1\manifest.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\tools\scientific_worker_contract.py" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

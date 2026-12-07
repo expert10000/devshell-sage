@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.devshell-sage.local/sage-output/v1/manifest.schema.json",
+  "title": "Sage output manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "runId", "runtimeId", "recipeId", "source", "limits", "artifacts"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "sage-output-manifest" },
+    "runId": { "$ref": "#/$defs/runId" },
+    "runtimeId": { "const": "sage-wsl" },
+    "recipeId": { "type": "string", "pattern": "^sage\\.[a-z0-9.-]{1,60}$" },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["requestPath", "requestSha256", "resultPath", "resultSha256"],
+      "properties": {
+        "requestPath": { "$ref": "#/$defs/path" },
+        "requestSha256": { "$ref": "#/$defs/hash" },
+        "resultPath": { "$ref": "#/$defs/path" },
+        "resultSha256": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "limits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["maxArtifacts", "maxArtifactBytes", "maxRunBytes", "maxRowsPerArtifact", "maxItemsPerArtifact", "maxPreviewItems"],
+      "properties": {
+        "maxArtifacts": { "const": 16 },
+        "maxArtifactBytes": { "const": 16777216 },
+        "maxRunBytes": { "const": 67108864 },
+        "maxRowsPerArtifact": { "const": 100000 },
+        "maxItemsPerArtifact": { "const": 100000 },
+        "maxPreviewItems": { "const": 100 }
+      }
+    },
+    "artifacts": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "path", "mediaType", "viewType", "schemaVersion", "bytes", "rowCount", "itemCount", "sha256", "preview"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+          "path": { "$ref": "#/$defs/path" },
+          "mediaType": { "enum": ["application/json", "text/csv", "text/tab-separated-values", "image/svg+xml"] },
+          "viewType": { "enum": ["typed-result", "table", "plot-2d", "geometry-3d", "report"] },
+          "schemaVersion": { "type": "integer", "minimum": 1, "maximum": 16 },
+          "bytes": { "type": "integer", "minimum": 1, "maximum": 16777216 },
+          "rowCount": { "type": "integer", "minimum": 0, "maximum": 100000 },
+          "itemCount": { "type": "integer", "minimum": 0, "maximum": 100000 },
+          "sha256": { "$ref": "#/$defs/hash" },
+          "preview": {
+            "type": "object", "additionalProperties": false,
+            "required": ["mode", "pageSize"],
+            "properties": {
+              "mode": { "enum": ["inline", "paged"] },
+              "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "runId": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": { "type": "string", "maxLength": 240, "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*$" }
+  }
+}
