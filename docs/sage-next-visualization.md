@@ -2,7 +2,7 @@
 
 Updated: 2026-12-07. This is the next standalone Sage stage after S1/S2. The exact v1 operation package stays unchanged; prompts, output artifacts, and views get separately versioned contracts. This stage precedes packaging, local service integration, and the optional Math3D adapter in the [standalone roadmap](standalone-sage-extension-roadmap.md). The [next ten commits](sage-next-ten-commits.md) set the bounded delivery sequence.
 
-**Implementation status:** The command workbench now opens with a valid polynomial example and matching advanced typed data; opening the page does not execute it. The adjacent output pane shows explicit Summary, Table, 2D plot (when applicable), and Raw data tabs. The 2D view has grid labels, a marked sample, and an exact-value inspector for its 33 rational samples. Recent-command recall/search/completion and read-only presentation remain available. History scrolls to the selected saved result. The [output manifest v1 contract](../contracts/sage_output_v1/README.md) is defined and checked in three languages, but runs do not write it yet; large-artifact and plot verification remain future gates. The current four operations have no spatial 3D result.
+**Implementation status:** The command workbench opens with a valid polynomial example and matching advanced typed data; opening the page does not execute it. A searchable library offers 24 copyable commands across the four exact operations. Terminal prompts, code fences, aliases, and labeled or bracketed inputs resolve to typed requests; pasted multi-command blocks are rejected. The adjacent output pane shows Summary, Table, 2D plot (when applicable), and Raw data tabs. The 2D view has grid labels, a marked sample, and an exact-value inspector for its 33 rational samples. Recent-command recall/search/completion and read-only presentation remain available. History scrolls to the selected saved result. The [output manifest v1 contract](../contracts/sage_output_v1/README.md) is defined and checked in three languages, but runs do not write it yet; large-artifact and plot verification remain future gates. The current four operations have no spatial 3D result.
 
 ## Interaction references
 
@@ -13,6 +13,7 @@ Updated: 2026-12-07. This is the next standalone Sage stage after S1/S2. The exa
 ## 1. Guided Sage prompt
 
 - Let a user describe a task in plain language or choose a guided form. Resolve it to one of the four registered operations and bounded typed parameters. Show an editable request preview, exact input limits, and the expected result shape before Run.
+- Keep the copyable command library tied to resolver checks. Pasted terminal prompts and Markdown snippets must produce one reviewed typed request; several pasted commands require an explicit future batch design and never execute implicitly.
 - For an ambiguous or unsupported request, ask for a specific choice or return a typed rejection. Never send prompt text to Sage, Python, a notebook cell, or a shell. Only the reviewed version 1 request crosses the worker boundary.
 - Save the prompt, resolved request, and rejection or run ID as separate UI provenance. Editing the prompt cannot silently change a completed run.
 

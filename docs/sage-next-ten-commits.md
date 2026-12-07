@@ -4,6 +4,8 @@ Updated: 2026-12-07. This sequence starts after the prefilled prompt, result tab
 
 Status: commit 1 is implemented as a shared contract and rejection checks. Commit 2 is the first run-writing change; no existing run claims a manifest yet.
 
+Prompt-focused follow-up: the user-facing library now provides 24 copyable commands and guarded terminal/Markdown paste. This does not advance the manifest writer gate or add scientific operations.
+
 | # | Proposed commit | Concrete change and gate |
 |---|---|---|
 | 1 | Define output manifest v1 | Add a typed manifest schema for run ID, source request and result hashes, content type, byte count, row/item count, view type, and schema version. Reject unknown versions and path traversal in contract checks. |

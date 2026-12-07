@@ -3184,6 +3184,7 @@
 .sage-prompt, .sage-request-preview, .sage-result-board { margin: 18px 0; padding: 18px; border: 1px solid var(--scientific-border); border-radius: 14px; background: var(--scientific-panel); }
 .sage-prompt-heading, .sage-result-board-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
 .sage-prompt-heading h4, .sage-result-board-header h4 { margin: 3px 0; font-size: 19px; }
+.sage-prompt-heading-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .sage-prompt p, .sage-request-preview p, .sage-result-board figcaption { color: var(--scientific-muted); }
 .sage-prompt-line { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--scientific-border); border-radius: 10px; background: var(--scientific-control); }
 .sage-prompt-line > span { flex: none; color: var(--scientific-accent); font: 700 14px Consolas, monospace; }
@@ -3221,9 +3222,21 @@
 .sage-prompt-examples, .sage-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sage-prompt-examples button { font: 12px Consolas, monospace; }
 .sage-prompt details { margin-top: 12px; }
-.sage-prompt details ul { max-height: 160px; overflow: auto; list-style: none; padding: 0; }
-.sage-prompt details li { margin: 4px 0; }
-.sage-prompt details li button { width: 100%; text-align: left; font-family: Consolas, monospace; }
+.sage-command-catalog { padding: 12px; border: 1px solid var(--scientific-border); border-radius: 9px; background: var(--scientific-control); }
+.sage-command-catalog > summary { cursor: pointer; font-weight: 700; }
+.sage-command-catalog > label { display: grid; gap: 5px; margin-top: 10px; font-size: 12px; font-weight: 700; }
+.sage-command-catalog input { width: 100%; padding: 9px; border: 1px solid var(--scientific-border); border-radius: 7px; color: var(--scientific-text); background: var(--scientific-panel); }
+.sage-command-catalog-list { max-height: 320px; overflow: auto; margin-top: 10px; }
+.sage-command-catalog-list ul { margin: 0; padding: 0; list-style: none; }
+.sage-command-catalog-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--scientific-border); }
+.sage-command-catalog-list li > div:first-child { min-width: 0; }
+.sage-command-catalog-list small { display: block; color: var(--scientific-muted); }
+.sage-command-catalog-list code { display: block; overflow-wrap: anywhere; font-size: 12px; }
+.sage-command-catalog-actions { display: flex; flex: none; gap: 5px; }
+.sage-command-catalog-actions button { padding: 6px 8px; font-size: 11px; }
+.sage-prompt details:not(.sage-command-catalog) ul { max-height: 160px; overflow: auto; list-style: none; padding: 0; }
+.sage-prompt details:not(.sage-command-catalog) li { margin: 4px 0; }
+.sage-prompt details:not(.sage-command-catalog) li button { width: 100%; text-align: left; font-family: Consolas, monospace; }
 .sage-request-preview pre { max-height: 240px; overflow: auto; }
 .sage-result-board { position: relative; }
 .sage-result-board small { color: var(--scientific-muted); overflow-wrap: anywhere; }
