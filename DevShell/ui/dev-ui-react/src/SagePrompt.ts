@@ -10,32 +10,7 @@ export const sagePromptExamples = [
   'field 2'
 ] as const
 
-export const sageCommandCatalog = [
-  { group: 'Exact arithmetic', command: '2+2', note: 'Integer addition' },
-  { group: 'Exact arithmetic', command: '1/3 + 1/6', note: 'Rational expression' },
-  { group: 'Exact arithmetic', command: 'what is 1/3 + 1/6?', note: 'Guided question' },
-  { group: 'Exact arithmetic', command: 'add 1/3 1/6', note: 'Two exact values' },
-  { group: 'Exact arithmetic', command: 'sum -2/3 5/7', note: 'Signed fractions' },
-  { group: 'Exact arithmetic', command: 'plus 7 -2', note: 'Alias' },
-  { group: 'Exact arithmetic', command: 'rational.add 1/3 1/6', note: 'Typed operation name' },
-  { group: 'Exact arithmetic', command: 'add(1/3, 1/6)', note: 'Function style' },
-  { group: 'Polynomials', command: 'factor x^2 - 1', note: 'Pinned expression' },
-  { group: 'Polynomials', command: 'factor(x^2 - 1)', note: 'Function style' },
-  { group: 'Polynomials', command: 'factor -1, 0, 1', note: 'Constant coefficient first' },
-  { group: 'Polynomials', command: 'factor [-1, 0, 1]', note: 'Bracketed coefficients' },
-  { group: 'Polynomials', command: 'factor coefficients: -1, 0, 1', note: 'Labeled coefficients' },
-  { group: 'Polynomials', command: 'polynomial.factor 2, -3, 1', note: 'Typed operation name' },
-  { group: 'Linear systems', command: 'solve 2,1; 1,1 | 5,3', note: 'Two rows and right-hand side' },
-  { group: 'Linear systems', command: 'solve [2,1; 1,1] | [5,3]', note: 'Bracketed matrix' },
-  { group: 'Linear systems', command: 'matrix.solve 2,1; 1,1 | 5,3', note: 'Typed operation name' },
-  { group: 'Linear systems', command: 'solve 1 | 2', note: 'One equation' },
-  { group: 'Linear systems', command: 'solve 1/2,0; 0,1/3 | 1,2', note: 'Rational entries' },
-  { group: 'Quadratic field', command: 'field 2', note: 'Pinned Q(√2) fixture' },
-  { group: 'Quadratic field', command: 'field(2)', note: 'Function style' },
-  { group: 'Quadratic field', command: 'quadratic 2', note: 'Alias' },
-  { group: 'Quadratic field', command: 'inspect Q(sqrt(2))', note: 'Readable notation' },
-  { group: 'Quadratic field', command: 'number-field.quadratic.inspect 2', note: 'Typed operation name' }
-] as const
+export { sageCommandCatalog } from './SageCommandCatalog.ts'
 
 export const sageOutputShapes: Record<SageOperation, string> = {
   'rational.add': 'Exact left, right, and sum',
@@ -50,6 +25,8 @@ const rationalToken = `${integer}(?:/${integer})?`
 const infixAddition = new RegExp(`^(?:what is\\s+)?(${rationalToken})\\s*\\+\\s*(${rationalToken})\\??$`, 'i')
 const spokenAddition = new RegExp(`^sum of\\s+(${rationalToken})\\s+and\\s+(${rationalToken})\\??$`, 'i')
 const functionAddition = new RegExp(`^(?:add|sum|plus|rational\\.add)\\(\\s*(${rationalToken})\\s*,\\s*(${rationalToken})\\s*\\)$`, 'i')
+const matrixFunction = /^(?:solve|matrix\.solve|mldivide|linsolve)\(\s*(\[[^\]]+\])\s*,\s*(\[[^\]]+\])\s*\)$/i
+const matrixDivision = /^(\[[^\]]+\])\s*\\\s*(\[[^\]]+\])$/
 
 function normalizedPaste(input: string) {
   if (input.length > 4096) throw new Error('prompt-too-large: pasted commands are limited to 4096 characters.')
@@ -61,16 +38,16 @@ function normalizedPaste(input: string) {
   }
   if (text.startsWith('`') && text.endsWith('`') && !text.includes('\n')) text = text.slice(1, -1).trim()
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
-  const prompted = lines.filter(line => /^(?:sage>|sage:|>>>)/i.test(line))
+  const prompted = lines.filter(line => /^(?:sage>|sage:|>>>|>>)/i.test(line))
   if (prompted.length > 0) {
     if (lines.length !== 1) throw new Error('multiple-commands: paste and run one Sage command at a time.')
-    text = lines[0].replace(/^(?:sage>|sage:|>>>)\s*/i, '')
+    text = lines[0].replace(/^(?:sage>|sage:|>>>|>>)\s*/i, '')
   } else {
-    const starts = lines.filter(line => /^(?:add|sum|plus|rational\.add|factor|polynomial\.factor|solve|matrix\.solve|field|quadratic|number-field\.quadratic\.inspect)\b/i.test(line))
+    const starts = lines.filter(line => /^(?:add|sum|plus|rational\.add|factor|polynomial\.factor|solve|matrix\.solve|mldivide|linsolve|field|quadratic|number-field\.quadratic\.inspect)\b/i.test(line))
     if (starts.length > 1) throw new Error('multiple-commands: paste and run one Sage command at a time.')
     text = lines.join(' ')
   }
-  return text.replace(/\s+/g, ' ').trim()
+  return text.replace(/\s+/g, ' ').replace(/;\s*$/, '').trim()
 }
 
 function exact(token: string) {
@@ -87,6 +64,38 @@ function list(text: string) {
   return values.map(exact)
 }
 
+type ExactValue = { numerator: string; denominator: string }
+function gcd(left: bigint, right: bigint): bigint {
+  let a = left < 0n ? -left : left
+  let b = right < 0n ? -right : right
+  while (b !== 0n) { const next = a % b; a = b; b = next }
+  return a || 1n
+}
+function addExact(left: ExactValue, right: ExactValue): ExactValue {
+  const numerator = BigInt(left.numerator) * BigInt(right.denominator) + BigInt(right.numerator) * BigInt(left.denominator)
+  const denominator = BigInt(left.denominator) * BigInt(right.denominator)
+  const divisor = gcd(numerator, denominator)
+  return { numerator: String(numerator / divisor), denominator: String(denominator / divisor) }
+}
+function polynomial(expression: string): ExactValue[] {
+  const compact = expression.replace(/\s+/g, '').replace(/−/g, '-')
+  const terms = compact.match(/[+-]?[^+-]+/g)
+  if (!terms || terms.join('') !== compact) throw new Error('invalid-polynomial: use bounded terms such as x^3 - 6*x^2 + 11*x - 6.')
+  const coefficients = Array.from({ length: 7 }, () => ({ numerator: '0', denominator: '1' }))
+  for (const term of terms) {
+    const sign = term.startsWith('-') ? '-' : ''
+    const body = term.replace(/^[+-]/, '')
+    const monomial = /^(?:(\d+(?:\/\d+)?)\*?)?x(?:\^([1-6]))?$/i.exec(body)
+    const degree = monomial ? Number(monomial[2] ?? '1') : 0
+    if (!monomial && /[x^*]/i.test(body)) throw new Error('invalid-polynomial: only rational coefficients and powers x through x^6 are supported.')
+    const coefficient = exact(sign + (monomial ? monomial[1] ?? '1' : body))
+    coefficients[degree] = addExact(coefficients[degree], coefficient)
+  }
+  let degree = 6
+  while (degree > 0 && coefficients[degree].numerator === '0') degree--
+  return coefficients.slice(0, degree + 1)
+}
+
 export function resolveSagePrompt(input: string): ResolvedSagePrompt {
   let text = normalizedPaste(input)
   if (text.length === 0) throw new Error('empty-prompt: choose an example or enter a Sage command.')
@@ -94,17 +103,21 @@ export function resolveSagePrompt(input: string): ResolvedSagePrompt {
   if (addition) text = `add ${addition[1]} ${addition[2]}`
   const factorFunction = /^(?:factor|polynomial\.factor)\((.*)\)$/i.exec(text)
   if (factorFunction) text = `factor ${factorFunction[1]}`
+  const matrixCall = matrixFunction.exec(text) ?? matrixDivision.exec(text)
+  if (matrixCall) text = `solve ${matrixCall[1]} | ${matrixCall[2]}`
   const fieldFunction = /^(?:field|quadratic)\(\s*([^()]*)\s*\)$/i.exec(text)
   if (fieldFunction) text = `field ${fieldFunction[1].trim()}`
   if (/^inspect\s+Q\(sqrt\(2\)\)$/i.test(text)) text = 'field 2'
+  if (/^Q\((?:sqrt\(2\)|√2)\)$/i.test(text)) text = 'field 2'
   const space = text.indexOf(' ')
-  const command = (space < 0 ? text : text.slice(0, space)).toLowerCase()
+  const command = (space < 0 ? text : text.slice(0, space)).toLowerCase().replace(/:$/, '')
   const argument = space < 0 ? '' : text.slice(space + 1).trim()
   let operation: SageOperation
   let parameters: unknown
   let description: string
   if (['add', 'sum', 'plus', 'rational.add'].includes(command)) {
-    const parts = argument.split(/\s+(?:and|\+)\s+|\s+/i).filter(Boolean)
+    const values = argument.replace(/^:\s*/, '').replace(/^\[/, '').replace(/\]$/, '')
+    const parts = values.split(/\s+(?:and|\+)\s+|[\s,]+/i).filter(Boolean)
     if (parts.length !== 2) throw new Error('invalid-shape: use add 1/3 1/6.')
     operation = 'rational.add'
     parameters = { left: exact(parts[0]), right: exact(parts[1]) }
@@ -112,7 +125,7 @@ export function resolveSagePrompt(input: string): ResolvedSagePrompt {
   } else if (['factor', 'polynomial.factor'].includes(command)) {
     const values = argument.replace(/^coefficients\s*:\s*/i, '').trim()
     const unwrapped = values.startsWith('[') && values.endsWith(']') ? values.slice(1, -1) : values
-    const coefficients = /^x\^2\s*-\s*1$/i.test(unwrapped) ? [exact('-1'), exact('0'), exact('1')] : list(unwrapped)
+    const coefficients = /x/i.test(unwrapped) ? polynomial(unwrapped) : list(unwrapped)
     operation = 'polynomial.factor'
     parameters = { coefficients }
     description = 'Factor a polynomial over the rationals. Coefficients run from constant to leading term.'
@@ -122,7 +135,7 @@ export function resolveSagePrompt(input: string): ResolvedSagePrompt {
     const matrixText = parts[0].trim().replace(/^\[/, '').replace(/\]$/, '')
     const rhsText = parts[1].trim().replace(/^\[/, '').replace(/\]$/, '')
     operation = 'matrix.solve'
-    parameters = { matrix: matrixText.split(';').map(list), rhs: list(rhsText) }
+    parameters = { matrix: matrixText.split(';').map(list), rhs: list(rhsText.replace(/;/g, ',')) }
     description = 'Solve a square rational linear system.'
   } else if (['field', 'quadratic', 'number-field.quadratic.inspect'].includes(command)) {
     if (argument !== '2') throw new Error('unsupported-fixture: the pinned field command accepts only field 2.')

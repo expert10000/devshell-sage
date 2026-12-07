@@ -1,0 +1,90 @@
+export type SageCommandGroup = 'Exact arithmetic' | 'Polynomials' | 'Linear systems' | 'Quadratic field'
+export type SageCommandEntry = { group: SageCommandGroup; command: string; note: string; style?: string }
+const entries = (group: SageCommandGroup, commands: readonly (readonly [string, string, string?])[]): SageCommandEntry[] =>
+  commands.map(([command, note, style]) => ({ group, command, note, style }))
+
+// Every example is resolved by tests/sage-prompt-contract.mjs before it appears in the UI.
+export const sageCommandCatalog: SageCommandEntry[] = [
+  ...entries('Exact arithmetic', [
+    ['2+2', 'Small integer sum'],
+    ['-7+12', 'Signed integer sum'],
+    ['1/3 + 1/6', 'Exact fractions'],
+    ['-2/3 + 5/7', 'Signed fractions'],
+    ['what is 1/3 + 1/6?', 'Question form'],
+    ['sum of 1/3 and 1/6', 'Natural language'],
+    ['add 1/3 1/6', 'Command form'],
+    ['add -2/3 and 5/7', 'Command with and'],
+    ['sum -2/3 5/7', 'Sum alias'],
+    ['plus 7 -2', 'Plus alias'],
+    ['rational.add 1/3 1/6', 'Typed operation name'],
+    ['add(1/3, 1/6)', 'Function form'],
+    ['sum(1/3, 1/6)', 'Function alias'],
+    ['plus(7,-2)', 'Function alias'],
+    ['rational.add(1/3,1/6)', 'Typed function form'],
+    ['add [1/3, 1/6]', 'Bracketed pair'],
+    ['add: 5/12, 7/12', 'Labeled pair'],
+    ['>> plus(1/3, 1/6);', 'Command Window paste', 'MATLAB-like'],
+    ['sage> -4 + 9', 'Sage prompt paste']
+  ]),
+  ...entries('Polynomials', [
+    ['factor x^2 - 1', 'Difference of squares'],
+    ['factor(x^2-1)', 'Symbolic function form', 'MATLAB-like'],
+    ['factor x^3 - 6*x^2 + 11*x - 6', 'Cubic with rational roots'],
+    ['factor(x^3 - 6*x^2 + 11*x - 6)', 'Symbolic cubic', 'MATLAB-like'],
+    ['factor x^4 - 1', 'Quartic difference'],
+    ['factor(x^4-1)', 'Symbolic quartic', 'MATLAB-like'],
+    ['factor x^6 - 1', 'Degree six bound'],
+    ['factor x^5 - x', 'Odd-degree example'],
+    ['factor x^2 + 2*x + 1', 'Repeated root'],
+    ['factor -x^2 + 1', 'Negative leading term'],
+    ['factor 1/2*x^2 - 1/2', 'Rational coefficients'],
+    ['factor 2*x^3 + 3*x^2 - 2*x - 3', 'Mixed coefficients'],
+    ['factor -1, 0, 1', 'Coefficient list, constant first'],
+    ['factor [-1, 0, 1]', 'Bracketed coefficients'],
+    ['factor coefficients: -1, 0, 1', 'Labeled coefficients'],
+    ['polynomial.factor 2, -3, 1', 'Typed operation name'],
+    ['polynomial.factor(2,-3,1)', 'Typed function form'],
+    ['factor [2 -3 1]', 'Space-separated coefficients'],
+    ['factor 1/2, 0, 1', 'Rational coefficient list'],
+    ['factor x^2 + x + 1', 'Irreducible quadratic'],
+    ['factor x^3 + 2*x^2 + x', 'Zero and repeated root'],
+    ['factor x^4 + 2*x^2 + 1', 'Repeated quadratic'],
+    ['>> factor(x^2-1);', 'Command Window paste', 'MATLAB-like'],
+    ['sage> factor x^4 - 1', 'Sage prompt paste']
+  ]),
+  ...entries('Linear systems', [
+    ['solve 2,1; 1,1 | 5,3', 'Two equations'],
+    ['solve [2,1; 1,1] | [5,3]', 'Bracketed matrix'],
+    ['matrix.solve 2,1; 1,1 | 5,3', 'Typed operation name'],
+    ['solve 1 | 2', 'One equation'],
+    ['solve 2 | 4', 'Scalar system'],
+    ['solve 1/2,0; 0,1/3 | 1,2', 'Rational diagonal'],
+    ['solve 3,0; 0,2 | 9,4', 'Integer diagonal'],
+    ['solve 1,1; 1,-1 | 4,2', 'Signed entries'],
+    ['solve [1 2; 3 4] | [5; 6]', 'Space-separated matrix'],
+    ['solve [2 0; 0 2] | [4; 6]', 'Bracketed diagonal'],
+    ['solve([2 1;1 1],[5;3])', 'Function form'],
+    ['matrix.solve([2 1;1 1],[5;3])', 'Typed function form'],
+    ['mldivide([2 1;1 1],[5;3])', 'Literal left division', 'MATLAB-like'],
+    ['linsolve([2 1;1 1],[5;3])', 'Literal solve call', 'MATLAB-like'],
+    ['[2 1;1 1]\\[5;3]', 'Literal backslash', 'MATLAB-like'],
+    ['>> [2 1;1 1]\\[5;3];', 'Command Window paste', 'MATLAB-like'],
+    ['solve [1/2 0;0 1/3] | [1;2]', 'Rational matrix literal'],
+    ['solve 1,0,0; 0,1,0; 0,0,1 | 2,3,4', 'Three by three identity'],
+    ['solve [1 0 0;0 1 0;0 0 1] | [2;3;4]', 'Bracketed three by three'],
+    ['mldivide([1 0 0;0 1 0;0 0 1],[2;3;4])', 'Three by three left division', 'MATLAB-like'],
+    ['solve 1,2;3,5 | 1,2', 'Mixed linear system'],
+    ['solve [1 2;3 5] | [1;2]', 'Literal mixed system']
+  ]),
+  ...entries('Quadratic field', [
+    ['field 2', 'Pinned Q(√2) fixture'],
+    ['field(2)', 'Function form'],
+    ['quadratic 2', 'Command alias'],
+    ['quadratic(2)', 'Function alias'],
+    ['inspect Q(sqrt(2))', 'Readable notation'],
+    ['Q(sqrt(2))', 'Direct notation'],
+    ['Q(√2)', 'Unicode radical'],
+    ['number-field.quadratic.inspect 2', 'Typed operation name'],
+    ['>> field(2);', 'Command Window paste']
+  ])
+]

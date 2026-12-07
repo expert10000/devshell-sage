@@ -12,7 +12,11 @@ const cases = [
   ['field 2', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }],
   ['sage> add(1/3, 1/6)', 'rational.add', { left: { numerator: '1', denominator: '3' }, right: { numerator: '1', denominator: '6' } }],
   ['```sage\n>>> factor(x^2 - 1)\n```', 'polynomial.factor', { coefficients: [{ numerator: '-1', denominator: '1' }, { numerator: '0', denominator: '1' }, { numerator: '1', denominator: '1' }] }],
-  ['solve [2,1;\n1,1] | [5,3]', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }]
+  ['solve [2,1;\n1,1] | [5,3]', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }],
+  ['factor x^3 - 6*x^2 + 11*x - 6', 'polynomial.factor', { coefficients: [{ numerator: '-6', denominator: '1' }, { numerator: '11', denominator: '1' }, { numerator: '-6', denominator: '1' }, { numerator: '1', denominator: '1' }] }],
+  ['factor 1/2*x^2 - 1/2', 'polynomial.factor', { coefficients: [{ numerator: '-1', denominator: '2' }, { numerator: '0', denominator: '1' }, { numerator: '1', denominator: '2' }] }],
+  ['>> [2 1;1 1]\\[5;3];', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }],
+  ['Q(√2)', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }]
 ]
 for (const [command, operation, parameters] of cases) {
   const resolved = resolveSagePrompt(command)
@@ -37,8 +41,11 @@ for (const [command, code] of [
   ['sage> add 1 2\nsage> factor x^2 - 1', 'multiple-commands'],
   ['sage> add 1 2\n3', 'multiple-commands'],
   ['```sage\nadd 1 2\n```\nmore', 'invalid-paste'],
-  ['factor x^2 + 1', 'invalid-exact-value']
+  ['factor x^7 + 1', 'invalid-polynomial'],
+  ['factor sin(x)', 'invalid-polynomial'],
+  ['mldivide(A,b)', 'unsupported-command'],
+  ['F = factor(x^2-1)', 'unsupported-command']
 ]) {
   assert.throws(() => resolveSagePrompt(command), error => error.message.startsWith(code + ':'), command)
 }
-console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 13 typed rejections`)
+console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 16 typed rejections`)

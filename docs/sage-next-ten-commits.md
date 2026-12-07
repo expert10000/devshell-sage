@@ -4,7 +4,7 @@ Updated: 2026-12-07. This sequence starts after the prefilled prompt, result tab
 
 Status: commit 1 is implemented as a shared contract and rejection checks. Commit 2 is the first run-writing change; no existing run claims a manifest yet.
 
-Prompt-focused follow-up: the user-facing library now provides 24 copyable commands and guarded terminal/Markdown paste. This does not advance the manifest writer gate or add scientific operations.
+Prompt-focused follow-up: the user-facing library now provides 74 copyable commands, category filters, local favorites, literal MATLAB-like polynomial and matrix forms, and guarded terminal/Markdown paste. This does not advance the manifest writer gate or add scientific operations.
 
 | # | Proposed commit | Concrete change and gate |
 |---|---|---|
