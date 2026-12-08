@@ -57,7 +57,7 @@
     <Content Include="service_control.py" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\tools\Sync-Repository.ps1" Link="tools\Sync-Repository.ps1" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\tools\Manage-Repository.ps1" Link="tools\Manage-Repository.ps1" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\tools\scientific-sage-worker.py;..\tools\scientific-sage-wsl.py;..\tools\scientific-sage-qualify.py;..\tools\scientific-sage-reproduce.py;..\tools\scientific-sage-managed-reproduce.py" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\tools\scientific-sage-worker.py;..\tools\scientific-sage-surface.py;..\tools\scientific-sage-wsl.py;..\tools\scientific-sage-qualify.py;..\tools\scientific-sage-reproduce.py;..\tools\scientific-sage-managed-reproduce.py" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\contracts\sage_exact_v1\request.schema.json;..\contracts\sage_exact_v1\result.schema.json" Link="contracts\sage_exact_v1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\contracts\sage_exact_v1\__init__.py" Link="contracts\sage_exact_v1\__init__.py" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\contracts\sage_exact_v1\SageExactContract.cs" Link="SageExactContract.cs" />

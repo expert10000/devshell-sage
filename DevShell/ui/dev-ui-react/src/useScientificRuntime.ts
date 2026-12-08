@@ -17,6 +17,7 @@ export interface SageRunResult {
   qualificationSha256?: string
   qualifications?: { recordId: string; capabilityId: string; level: string; status: string; staleReasons: string[] }[]
   sourceDrift?: { state: string; reasons: string[] }
+  outputVerification?: { state: 'current' | 'legacy' | 'invalid'; reasons: string[]; artifactCount?: number; manifestSha256?: string }
   environmentDrift?: { state: string; reasons: string[] }
   notebookEvidence?: { state: string; detail: string }
   sageConsumerEvidence?: { verdict?: string }

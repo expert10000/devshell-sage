@@ -87,6 +87,8 @@ public partial class Form1
         var (directory, result) = ScientificHistoryFind(profileId, jobId);
         if (!result.TryGetProperty("runFingerprintSha256", out _)) return result;
         var view = JsonNode.Parse(result.GetRawText())!.AsObject();
+        if (result.GetProperty("recipeId").GetString() is "sage.exact.v1" or "sage.surface.v1" && result.GetProperty("state").GetString() == "succeeded")
+            view["outputVerification"] = SageOutputArtifactStore.Verify(directory, jobId, result);
         var source = ScientificRunFingerprint.AssessSourceDrift(directory, ScientificSourceRoot, AppContext.BaseDirectory);
         view["sourceDrift"] = source;
         if (result.TryGetProperty("sourceSnapshotSha256", out var savedSnapshot))

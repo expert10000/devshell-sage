@@ -1,22 +1,26 @@
 import { parseSageParameters } from '../../../../contracts/sage_exact_v1/contract.ts'
 import type { SageOperation, SageParameters } from '../../../../contracts/sage_exact_v1/contract.ts'
 
-export type ResolvedSagePrompt = { operation: SageOperation; parameters: SageParameters; description: string; normalizedCommand: string }
+export type ResolvedSagePrompt =
+  | { operation: SageOperation; parameters: SageParameters; description: string; normalizedCommand: string }
+  | { operation: 'surface.sample'; parameters: { fixture: 'paraboloid'; gridSize: 9 }; description: string; normalizedCommand: string }
 
 export const sagePromptExamples = [
   'add 1/3 1/6',
   'factor -1, 0, 1',
   'solve 2,1; 1,1 | 5,3',
-  'field 2'
+  'field 2',
+  'surface paraboloid'
 ] as const
 
 export { sageCommandCatalog } from './SageCommandCatalog.ts'
 
-export const sageOutputShapes: Record<SageOperation, string> = {
+export const sageOutputShapes: Record<SageOperation | 'surface.sample', string> = {
   'rational.add': 'Exact left, right, and sum',
   'polynomial.factor': 'Exact coefficients, unit, factors, and reconstruction check',
   'matrix.solve': 'Exact matrix, right-hand side, unique solution, and check',
-  'number-field.quadratic.inspect': 'Fixed Q(√2) field data and splitting of 2, 3, 7'
+  'number-field.quadratic.inspect': 'Fixed Q(√2) field data and splitting of 2, 3, 7',
+  'surface.sample': '81 exact Sage vertices and 128 triangles for z = x² + y², plus a verified 3D view'
 }
 
 const integer = '-?(?:0|[1-9][0-9]{0,17})'
@@ -43,7 +47,7 @@ function normalizedPaste(input: string) {
     if (lines.length !== 1) throw new Error('multiple-commands: paste and run one Sage command at a time.')
     text = lines[0].replace(/^(?:sage>|sage:|>>>|>>)\s*/i, '')
   } else {
-    const starts = lines.filter(line => /^(?:add|sum|plus|rational\.add|factor|polynomial\.factor|solve|matrix\.solve|mldivide|linsolve|field|quadratic|number-field\.quadratic\.inspect)\b/i.test(line))
+    const starts = lines.filter(line => /^(?:add|sum|plus|rational\.add|factor|polynomial\.factor|solve|matrix\.solve|mldivide|linsolve|field|quadratic|number-field\.quadratic\.inspect|surface|surf|plot3d|meshgrid)\b/i.test(line))
     if (starts.length > 1) throw new Error('multiple-commands: paste and run one Sage command at a time.')
     text = lines.join(' ')
   }
@@ -107,12 +111,14 @@ export function resolveSagePrompt(input: string): ResolvedSagePrompt {
   if (matrixCall) text = `solve ${matrixCall[1]} | ${matrixCall[2]}`
   const fieldFunction = /^(?:field|quadratic)\(\s*([^()]*)\s*\)$/i.exec(text)
   if (fieldFunction) text = `field ${fieldFunction[1].trim()}`
+  const surfaceFunction = /^(?:surface|surf|plot3d|meshgrid)\(\s*([^()]*)\s*\)$/i.exec(text)
+  if (surfaceFunction) text = `surface ${surfaceFunction[1].trim()}`
   if (/^inspect\s+Q\(sqrt\(2\)\)$/i.test(text)) text = 'field 2'
   if (/^Q\((?:sqrt\(2\)|√2)\)$/i.test(text)) text = 'field 2'
   const space = text.indexOf(' ')
   const command = (space < 0 ? text : text.slice(0, space)).toLowerCase().replace(/:$/, '')
   const argument = space < 0 ? '' : text.slice(space + 1).trim()
-  let operation: SageOperation
+  let operation: SageOperation | 'surface.sample'
   let parameters: unknown
   let description: string
   if (['add', 'sum', 'plus', 'rational.add'].includes(command)) {
@@ -142,8 +148,14 @@ export function resolveSagePrompt(input: string): ResolvedSagePrompt {
     operation = 'number-field.quadratic.inspect'
     parameters = { radicand: '2', primes: ['2', '3', '7'] }
     description = 'Inspect the pinned Q(√2) field and primes 2, 3, 7.'
+  } else if (['surface', 'surf', 'plot3d', 'meshgrid'].includes(command)) {
+    if (argument !== 'paraboloid') throw new Error('unsupported-fixture: use surface paraboloid for the fixed 9×9 Sage surface.')
+    operation = 'surface.sample'
+    parameters = { fixture: 'paraboloid', gridSize: 9 }
+    description = 'Sample z = x² + y² on a fixed 9×9 rational grid in Sage.'
   } else {
-    throw new Error('unsupported-command: use add, factor, solve, or field. Type help for examples.')
+    throw new Error('unsupported-command: use add, factor, solve, field, or surface. Type help for examples.')
   }
+  if (operation === 'surface.sample') return { operation, parameters: parameters as { fixture: 'paraboloid'; gridSize: 9 }, description, normalizedCommand: text }
   return { operation, parameters: parseSageParameters(operation, parameters), description, normalizedCommand: text }
 }

@@ -1,12 +1,12 @@
 import type { SageOperation } from '../../../../contracts/sage_exact_v1/contract'
 
-export type SageCommandGroup = 'Exact arithmetic' | 'Polynomials' | 'Linear systems' | 'Quadratic field'
+export type SageCommandGroup = 'Exact arithmetic' | 'Polynomials' | 'Linear systems' | 'Quadratic field' | '3D surfaces'
 export type SageCommandEntry = { group: SageCommandGroup; family: string; command: string; note: string; style?: string }
 export type SageCommandTreeGroup = {
   group: SageCommandGroup
   label: string
   description: string
-  operation: SageOperation
+  operation: SageOperation | 'surface.sample'
   families: readonly { label: string; description: string }[]
 }
 
@@ -48,6 +48,15 @@ export const sageCommandTree: readonly SageCommandTreeGroup[] = [
       { label: 'Pinned fixture', description: 'The exact registered field operation and its aliases.' },
       { label: 'Field notation', description: 'Readable Q(sqrt(2)) and Q(√2) spellings.' },
       { label: 'Terminal paste', description: 'A single copied Command Window line.' }
+    ]
+  },
+  {
+    group: '3D surfaces', label: 'Surfaces', operation: 'surface.sample',
+    description: 'Sample the fixed Sage paraboloid z = x² + y² on a 9×9 exact rational grid.',
+    families: [
+      { label: 'Pinned surface', description: 'One fixed bounded spatial operation and its typed alias.' },
+      { label: 'Plotting aliases', description: 'Familiar literal plotting names that resolve to the same fixed fixture.' },
+      { label: 'Terminal paste', description: 'One copied command prompt, normalized before review.' }
     ]
   }
 ]
@@ -174,5 +183,20 @@ export const sageCommandCatalog: SageCommandEntry[] = [
   ]),
   ...entries('Quadratic field', 'Terminal paste', [
     ['>> field(2);', 'Command Window paste']
+  ]),
+  ...entries('3D surfaces', 'Pinned surface', [
+    ['surface paraboloid', '9×9 exact rational grid'],
+    ['surface(paraboloid)', 'Literal call form']
+  ]),
+  ...entries('3D surfaces', 'Plotting aliases', [
+    ['surf paraboloid', 'Surface alias', 'MATLAB-like'],
+    ['surf(paraboloid)', 'Literal surface call', 'MATLAB-like'],
+    ['plot3d paraboloid', '3D plotting alias'],
+    ['plot3d(paraboloid)', 'Literal 3D plotting call'],
+    ['meshgrid paraboloid', 'Fixed sample grid alias', 'MATLAB-like']
+  ]),
+  ...entries('3D surfaces', 'Terminal paste', [
+    ['>> surf(paraboloid);', 'Command Window paste', 'MATLAB-like'],
+    ['sage> surface paraboloid', 'Sage prompt paste']
   ])
 ]

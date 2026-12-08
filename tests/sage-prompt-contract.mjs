@@ -17,7 +17,8 @@ const cases = [
   ['factor x^3 - 6*x^2 + 11*x - 6', 'polynomial.factor', { coefficients: [{ numerator: '-6', denominator: '1' }, { numerator: '11', denominator: '1' }, { numerator: '-6', denominator: '1' }, { numerator: '1', denominator: '1' }] }],
   ['factor 1/2*x^2 - 1/2', 'polynomial.factor', { coefficients: [{ numerator: '-1', denominator: '2' }, { numerator: '0', denominator: '1' }, { numerator: '1', denominator: '2' }] }],
   ['>> [2 1;1 1]\\[5;3];', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }],
-  ['Q(√2)', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }]
+  ['Q(√2)', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }],
+  ['>> surf(paraboloid);', 'surface.sample', { fixture: 'paraboloid', gridSize: 9 }]
 ]
 for (const [command, operation, parameters] of cases) {
   const resolved = resolveSagePrompt(command)
@@ -56,8 +57,9 @@ for (const [command, code] of [
   ['factor x^7 + 1', 'invalid-polynomial'],
   ['factor sin(x)', 'invalid-polynomial'],
   ['mldivide(A,b)', 'unsupported-command'],
-  ['F = factor(x^2-1)', 'unsupported-command']
+  ['F = factor(x^2-1)', 'unsupported-command'],
+  ['surf(x^2+y^2)', 'unsupported-fixture']
 ]) {
   assert.throws(() => resolveSagePrompt(command), error => error.message.startsWith(code + ':'), command)
 }
-console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 16 typed rejections`)
+console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 17 typed rejections`)

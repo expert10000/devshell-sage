@@ -50,14 +50,19 @@ public partial class Form1
     {
         if (runtimeId != "sage-wsl") throw new InvalidOperationException("Select SageMath / WSL Ubuntu.");
         var recipe = request.GetProperty("recipeId").GetString() ?? "";
-        if (recipe is not ("sage.version" or "sage.factor-smoke" or "sage.qualify-exact" or "sage.reproduce-exact" or "sage.exact.v1" or "sage.notebook-handoff")) throw new InvalidOperationException("Sage recipe is not registered.");
-        var operation = recipe == "sage.exact.v1" ? request.GetProperty("operation").GetString() ?? "" : "";
+        if (recipe is not ("sage.version" or "sage.factor-smoke" or "sage.qualify-exact" or "sage.reproduce-exact" or "sage.exact.v1" or "sage.surface.v1" or "sage.notebook-handoff")) throw new InvalidOperationException("Sage recipe is not registered.");
+        var operation = recipe is "sage.exact.v1" or "sage.surface.v1" ? request.GetProperty("operation").GetString() ?? "" : "";
         if (recipe == "sage.exact.v1" && operation is not ("rational.add" or "polynomial.factor" or "matrix.solve" or "number-field.quadratic.inspect"))
             throw new InvalidOperationException("Sage exact operation is not registered.");
-        var parameters = recipe is "sage.exact.v1" or "sage.notebook-handoff" ? request.GetProperty("parameters") : default;
+        var parameters = recipe is "sage.exact.v1" or "sage.surface.v1" or "sage.notebook-handoff" ? request.GetProperty("parameters") : default;
         if (recipe == "sage.exact.v1" && (parameters.ValueKind != JsonValueKind.Object || parameters.GetRawText().Length > 8192))
             throw new InvalidOperationException("Sage exact parameters must be a bounded JSON object.");
         if (recipe == "sage.exact.v1") SageExactContract.Parse(operation, parameters);
+        if (recipe == "sage.surface.v1")
+        {
+            if (operation != "surface.sample") throw new InvalidOperationException("Surface operation is not registered.");
+            SageSurfaceContract.ValidateParameters(parameters);
+        }
         if (recipe == "sage.notebook-handoff" && (parameters.ValueKind != JsonValueKind.Object || parameters.GetRawText().Length > 4096))
             throw new InvalidOperationException("Notebook handoff needs bounded path parameters.");
         JsonElement? reproducibilityParameters = null;
@@ -86,7 +91,11 @@ public partial class Form1
             Directory.CreateDirectory(directory);
             var job = new ScientificJob { ProfileId = profileId, RuntimeId = runtimeId, RecipeId = recipe, Directory = directory };
             _scientificJobs[profileId + ":" + runtimeId] = job;
-            var outputs = recipe == "sage.exact.v1"
+            var outputs = recipe == "sage.surface.v1"
+                ? new System.Text.Json.Nodes.JsonArray(
+                    new System.Text.Json.Nodes.JsonObject { ["path"] = "surface/results.json", ["mediaType"] = "application/json" },
+                    new System.Text.Json.Nodes.JsonObject { ["path"] = "output-manifest.v1.json", ["mediaType"] = "application/json" })
+                : recipe == "sage.exact.v1"
                 ? new System.Text.Json.Nodes.JsonArray(
                     new System.Text.Json.Nodes.JsonObject { ["path"] = "exact/results.json", ["mediaType"] = "application/json" },
                     new System.Text.Json.Nodes.JsonObject { ["path"] = "exact/worker-request.json", ["mediaType"] = "application/json" })
@@ -101,12 +110,12 @@ public partial class Form1
                         new System.Text.Json.Nodes.JsonObject { ["path"] = "handoff/results.json", ["mediaType"] = "application/json" })
                     : null;
             ScientificWriteRequest(job, recipe == "sage.reproduce-exact" ? reproducibilityParameters
-                    : recipe is "sage.exact.v1" or "sage.notebook-handoff" ? parameters : null,
+                    : recipe is "sage.exact.v1" or "sage.surface.v1" or "sage.notebook-handoff" ? parameters : null,
                 additionalOutputs: outputs,
                 timeoutSeconds: recipe == "sage.reproduce-exact" ? 900 : recipe == "sage.qualify-exact" ? 600 : recipe == "sage.notebook-handoff" ? 180 : 120);
             if (recipe == "sage.notebook-handoff")
                 ScientificNotebookRunRecovery.MarkStarted(directory, job.Id, profileId);
-            if (recipe == "sage.exact.v1")
+            if (recipe is "sage.exact.v1" or "sage.surface.v1")
             {
                 File.WriteAllText(Path.Combine(directory, "exact-operation.json"),
                     JsonSerializer.Serialize(new { operation, parameters }, ScientificJson), Encoding.UTF8);
@@ -128,7 +137,7 @@ public partial class Form1
                 job.Stage = "completed"; job.State = "succeeded";
                 return;
             }
-            if (job.RecipeId == "sage.exact.v1")
+            if (job.RecipeId is "sage.exact.v1" or "sage.surface.v1")
             {
                 await ScientificExecuteSageExactAsync(job);
                 job.Stage = "completed"; job.State = "succeeded";
@@ -222,7 +231,8 @@ public partial class Form1
     {
         var source = ScientificSourceRoot;
         var adapter = Path.Combine(source, "tools", "scientific-sage-wsl.py");
-        var worker = Path.Combine(source, "tools", "scientific-sage-worker.py");
+        var surface = job.RecipeId == "sage.surface.v1";
+        var worker = Path.Combine(source, "tools", surface ? "scientific-sage-surface.py" : "scientific-sage-worker.py");
         if (!File.Exists(adapter) || !File.Exists(worker)) throw new FileNotFoundException("Sage exact adapter or worker is missing.");
         var identity = await Task.Run(() => ScientificSageCurrentEvidence(90000), job.Cancellation.Token);
         if (identity == null || job.FingerprintComponents == null) throw new InvalidOperationException("Sage WSL identity is unavailable.");
@@ -231,11 +241,11 @@ public partial class Form1
         foreach (var path in new[] { python, adapter, worker })
             job.ExecutedFiles.Add(ScientificRunFingerprint.ExecutedFile(path, path == python ? "executable" : "argument"));
         using var operation = JsonDocument.Parse(File.ReadAllText(Path.Combine(job.Directory, "exact-operation.json")));
-        var child = Path.Combine(job.Directory, "exact");
+        var child = Path.Combine(job.Directory, surface ? "surface" : "exact");
         Directory.CreateDirectory(child);
         File.WriteAllText(Path.Combine(child, "request.json"), JsonSerializer.Serialize(new
         {
-            schemaVersion = 1, runId = job.Id, runtimeId = "sage-wsl", recipeId = "sage.exact.v1",
+            schemaVersion = 1, runId = job.Id, runtimeId = "sage-wsl", recipeId = job.RecipeId,
             operation = operation.RootElement.GetProperty("operation").GetString(),
             parameters = operation.RootElement.GetProperty("parameters")
         }, ScientificJson), new UTF8Encoding(false));
@@ -246,7 +256,7 @@ public partial class Form1
         start.Environment.Remove("PYTHONPATH");
         start.Environment["PYTHONNOUSERSITE"] = "1";
         start.Environment["DEVSHELL_SAGE_EXECUTABLE"] = SageSetup.Load().SageExecutable;
-        job.Stage = "sage-exact-worker";
+        job.Stage = surface ? "sage-surface-worker" : "sage-exact-worker";
         using var process = new Process { StartInfo = start };
         using var owner = new OwnedProcessJob();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(job.Cancellation.Token, _scientificLifetime.Token);
@@ -270,7 +280,8 @@ public partial class Form1
         using var result = JsonDocument.Parse(File.ReadAllText(resultPath));
         if (result.RootElement.GetProperty("runId").GetString() != job.Id)
             throw new InvalidDataException("Sage result identity does not match the managed job.");
-        SageExactContract.ValidateResult(result.RootElement, operation.RootElement.GetProperty("operation").GetString() ?? "");
+        if (surface && process.ExitCode == 0) SageSurfaceContract.ValidateResult(result.RootElement, job.Id);
+        else if (!surface) SageExactContract.ValidateResult(result.RootElement, operation.RootElement.GetProperty("operation").GetString() ?? "");
         File.Copy(resultPath, Path.Combine(job.Directory, "results.json"));
         if (process.ExitCode != 0 || result.RootElement.GetProperty("state").GetString() != "succeeded")
             throw new InvalidOperationException("Sage rejected the bounded request. Open the typed result for diagnostics.");

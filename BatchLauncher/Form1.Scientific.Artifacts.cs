@@ -80,6 +80,24 @@ public partial class Form1
             diagnostics.Add(new JsonObject { ["severity"] = "error", ["message"] = job.Error });
             result["validatedCapabilities"] = new JsonArray();
         }
+        if (job.State == "succeeded" && job.RecipeId is "sage.exact.v1" or "sage.surface.v1")
+        {
+            try
+            {
+                result["outputManifestSha256"] = job.RecipeId == "sage.surface.v1"
+                    ? SageOutputArtifactStore.WriteSurface(job.Directory, job.Id)
+                    : SageOutputArtifactStore.WriteExact(job.Directory, job.Id);
+                result["outputManifestReference"] = SageOutputArtifactStore.ManifestName;
+            }
+            catch (Exception error) when (error is IOException or InvalidOperationException or InvalidDataException
+                or JsonException or UnauthorizedAccessException or FormatException)
+            {
+                job.State = "failed"; job.Error = "Sage output artifact publication failed: " + error.Message;
+                result["state"] = "failed"; result["exitCode"] = 1;
+                result["validatedCapabilities"] = new JsonArray();
+                diagnostics.Add(new JsonObject { ["severity"] = "error", ["code"] = "output-artifact-failed", ["message"] = job.Error });
+            }
+        }
         var qualification = ScientificQualificationRecords.Save(job.Directory, result, ScientificSourceRoot, AppContext.BaseDirectory);
         if (qualification != null)
         {

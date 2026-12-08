@@ -3291,6 +3291,11 @@
 .sage-plot-inspector { display: grid; grid-template-columns: auto minmax(100px, 1fr); align-items: center; gap: 8px 14px; max-width: 720px; margin-top: 12px; }
 .sage-plot-inspector input { width: 100%; accent-color: var(--scientific-accent); }
 .sage-plot-inspector output { grid-column: 1 / -1; padding: 9px 12px; border-radius: 7px; background: var(--scientific-selected); font: 600 14px Consolas, monospace; }
+.sage-surface-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 18px 0; align-items: end; }
+.sage-surface-controls label { display: grid; gap: 4px; min-width: 130px; flex: 1 1 150px; color: var(--scientific-muted); }
+.sage-surface-controls input { width: 100%; accent-color: var(--scientific-accent); }
+.sage-surface-controls output { font: 600 12px Consolas, monospace; color: var(--scientific-text); }
+.sage-surface-figure svg { max-width: 900px; }
 @media (max-width: 620px) { .sage-prompt-line { flex-wrap: wrap; } .sage-prompt-line input { flex-basis: calc(100% - 60px); } .sage-prompt-line button { width: 100%; } .sage-result-board.presenting { inset: 0; border-radius: 0; } }
 
 .scientific-comparison-presets { margin: 14px 0 20px; padding: 16px; border: 1px solid var(--scientific-border); border-radius: 10px; background: rgba(100,130,140,.07); }

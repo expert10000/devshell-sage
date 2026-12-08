@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useScientificRuntime } from './useScientificRuntime'
 import { SageResultBoard } from './SageResultBoard'
+import { SageSurfaceBoard } from './SageSurfaceBoard'
 
 type Native = ReturnType<typeof useScientificRuntime>
 
@@ -32,7 +33,10 @@ export function ScientificSageHistory({ native }: { native: Native }) {
     {native.history && <><p role="status">{entries.length} Sage runs</p><table><thead><tr><th>Finished</th><th>Recipe</th><th>State</th><th>Duration</th><th>Result</th></tr></thead><tbody>{entries.map(entry => <tr key={entry.jobId}><td>{new Date(entry.finishedAtUtc).toLocaleString()}</td><td>{entry.recipeId}</td><td>{entry.state}</td><td>{(entry.durationMs / 1000).toFixed(1)} s</td><td><button onClick={() => { setSelected(entry.jobId); native.send('sage-wsl', 'history-result', { jobId: entry.jobId }) }}>Result</button></td></tr>)}</tbody></table></>}
     {selected && <section ref={resultRef} aria-label="Saved Sage result" className="scientific-history-result"><h4>Saved result / {selected.slice(0, 12)}</h4>{!result ? <p role="status">Loading saved result...</p> : <>
       <p>{result.recipeId} / {result.state}</p>
-      {result.recipeId === 'sage.exact.v1' && result.state === 'succeeded' && result.result != null && <SageResultBoard key={result.runId} operation={result.operation ?? ''} value={result.result} runId={result.runId} sourceStatus={result.sourceDrift?.state ?? 'saved'} />}
+      {result.outputVerification && <p role="status">Output artifacts: {result.outputVerification.state}{result.outputVerification.artifactCount ? ` / ${result.outputVerification.artifactCount} verified files` : ''}{result.outputVerification.reasons.length ? ` / ${result.outputVerification.reasons.join('; ')}` : ''}</p>}
+      {result.recipeId === 'sage.exact.v1' && result.state === 'succeeded' && result.result != null && result.outputVerification?.state !== 'invalid' && <SageResultBoard key={result.runId} operation={result.operation ?? ''} value={result.result} runId={result.runId} sourceStatus={result.outputVerification?.state === 'current' ? 'verified' : 'legacy'} />}
+      {result.recipeId === 'sage.surface.v1' && result.state === 'succeeded' && result.result != null && result.outputVerification?.state === 'current' && <SageSurfaceBoard key={result.runId} value={result.result} runId={result.runId} sourceStatus="verified" />}
+      {result.outputVerification?.state === 'invalid' && <p>Saved result views are locked until the artifact mismatch is resolved. The original run record remains available below.</p>}
       {result.qualifications?.length ? <table><thead><tr><th>Capability</th><th>Level</th><th>Status</th><th>Reason</th></tr></thead><tbody>{result.qualifications.map(record => <tr key={record.recordId}><td>{record.capabilityId}</td><td>{record.level}</td><td>{record.status}</td><td>{record.staleReasons?.join('; ') || '—'}</td></tr>)}</tbody></table> : <p>No qualification records in this run.</p>}
       {result.notebookEvidence && <p>Notebook evidence: {result.notebookEvidence.state} / {result.notebookEvidence.detail}</p>}
       {result.sourceDrift && <p>Source: {result.sourceDrift.state}{result.sourceDrift.reasons?.length ? ` / ${result.sourceDrift.reasons.join('; ')}` : ''}</p>}

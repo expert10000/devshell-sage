@@ -16,6 +16,7 @@ import sys
 
 RUNTIME = 'sage-wsl'
 RECIPE = 'sage.exact.v1'
+SURFACE_RECIPE = 'sage.surface.v1'
 OPERATIONS = ('rational.add', 'polynomial.factor', 'matrix.solve', 'number-field.quadratic.inspect')
 DISTRO = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 DISCOVER = ('for sage in /usr/bin/sage /usr/local/bin/sage '
@@ -75,7 +76,7 @@ def handshake(distro):
 
 def transport_failure(request, directory, state, code, message):
     result = {'schemaVersion': 1, 'runId': request.get('runId'), 'runtimeId': RUNTIME,
-              'recipeId': RECIPE, 'operation': request.get('operation'), 'state': state,
+              'recipeId': request.get('recipeId', RECIPE), 'operation': request.get('operation'), 'state': state,
               'exitCode': None, 'durationMs': None, 'versions': {}, 'validatedCapabilities': [],
               'result': None, 'diagnostics': [{'severity': 'error', 'code': code, 'message': message[:400]}],
               'artifacts': [], 'logReference': 'full.log',
@@ -111,7 +112,10 @@ def run(distro, request_path, timeout):
         if isinstance(declared_timeout, bool) or not isinstance(declared_timeout, int) or not 1 <= declared_timeout <= 300:
             raise ValueError('timeoutSeconds must be an integer from 1 to 300.')
         timeout = min(timeout, declared_timeout)
-    worker = Path(__file__).with_name('scientific-sage-worker.py')
+    recipe = request.get('recipeId')
+    if recipe not in (RECIPE, SURFACE_RECIPE):
+        raise ValueError('Unsupported Sage worker recipe.')
+    worker = Path(__file__).with_name('scientific-sage-surface.py' if recipe == SURFACE_RECIPE else 'scientific-sage-worker.py')
     if not worker.is_file():
         raise RuntimeError('Sage worker script is missing.')
     try:

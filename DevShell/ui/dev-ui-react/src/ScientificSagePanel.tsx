@@ -5,6 +5,7 @@ import type { SageOperation } from '../../../../contracts/sage_exact_v1/contract
 import { SagePromptInput } from './SagePromptInput'
 import { sageOutputShapes } from './SagePrompt'
 import { SageResultBoard } from './SageResultBoard'
+import { SageSurfaceBoard } from './SageSurfaceBoard'
 
 const examples: Record<SageOperation, string> = {
   'rational.add': '{"left":{"numerator":"1","denominator":"3"},"right":{"numerator":"1","denominator":"6"}}',
@@ -23,6 +24,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
   const job = native.jobs['sage-wsl']
   const running = job?.state === 'running'
   const exact = job?.recipeId === 'sage.exact.v1' ? job.result : undefined
+  const surface = job?.recipeId === 'sage.surface.v1' ? job.result : undefined
   const handoff = job?.recipeId === 'sage.notebook-handoff' ? job.result as unknown as { result?: unknown; hashes?: Record<string, string>; sageRunId?: string; state?: string; sageConsumerEvidence?: { verdict?: string } } | undefined : undefined
   const reproduced = job?.recipeId === 'sage.reproduce-exact' ? job.result as unknown as { sageReproducibilityEvidence?: { verdict?: string; caseCount?: number; qualificationLevel?: string; recordSha256?: string } } | undefined : undefined
   const runExact = () => {
@@ -42,15 +44,17 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
   })()
   return <section className="scientific-lab-probe" aria-label="SageMath WSL checks">
     <h3>SageMath command workbench</h3>
-    <p>Exact commands run in Ubuntu WSL. The prompt resolves input to one of four typed operations and keeps output beside the command.</p>
+    <p>Sage commands run in Ubuntu WSL. The prompt resolves input to four exact operations or one fixed 3D surface and keeps output beside the command.</p>
     <div className="sage-command-workbench" aria-label="Sage command workbench">
       <div className="sage-command-side">
         <SagePromptInput busy={native.pending || native.busy} onExecute={(request, command) => {
-          setOperation(request.operation)
-          setParameters(JSON.stringify(request.parameters, null, 2))
+          if (request.operation !== 'surface.sample') {
+            setOperation(request.operation)
+            setParameters(JSON.stringify(request.parameters, null, 2))
+          }
           setLastCommand(command)
           setInputError('')
-          native.send('sage-wsl', 'sage-recipe', { recipeId: 'sage.exact.v1', operation: request.operation, parameters: request.parameters })
+          native.send('sage-wsl', 'sage-recipe', { recipeId: request.operation === 'surface.sample' ? 'sage.surface.v1' : 'sage.exact.v1', operation: request.operation, parameters: request.parameters })
         }} onError={setInputError} />
         <details className="sage-advanced-request"><summary>Advanced typed request</summary>
           <p>Use the exact version 1 JSON contract directly. Inputs stay bounded and are validated before execution.</p>
@@ -67,6 +71,7 @@ export function ScientificSagePanel({ native }: { native: ReturnType<typeof useS
         {!job && <div className="sage-output-empty"><strong>Polynomial example ready</strong><p>The prompt is prefilled with <code>factor x^2 - 1</code>. Run it to see exact factors, a table, and a 2D plot. The example is input only; this pane shows results after Sage runs.</p></div>}
         {job?.state === 'running' && <p role="status">Running {job.recipeId} · {job.stage ?? 'starting'}…</p>}
         {exact && <section aria-label="Sage typed result"><strong>{exact.state ?? job?.state}</strong>{exact.state === 'succeeded' && exact.result != null && <SageResultBoard key={exact.runId} operation={exact.operation ?? operation} value={exact.result} runId={exact.runId} />}{exact.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
+        {surface && <section aria-label="Sage surface result"><strong>{surface.state ?? job?.state}</strong>{surface.state === 'succeeded' && surface.result != null && <SageSurfaceBoard key={surface.runId} value={surface.result} runId={surface.runId} />}{surface.diagnostics?.map((item, index) => <p key={index}>{item.code}: {item.message}</p>)}</section>}
         {handoff && <section aria-label="Jupyter handoff result"><strong>{handoff.state ?? job?.state}</strong>{handoff.result != null && <pre>{JSON.stringify(handoff.result, null, 2)}</pre>}{handoff.hashes && <p>Executed notebook SHA-256: <code>{handoff.hashes['executed.ipynb']}</code></p>}{handoff.sageRunId && <p>Sage run: <code>{handoff.sageRunId}</code></p>}{handoff.sageConsumerEvidence && <p role="status">Managed L5 consumer evidence saved. See History for current status.</p>}</section>}
         {job?.error && <p role="alert">{job.error}</p>}
         {job?.log && <details><summary>Full command log</summary><pre aria-label="SageMath test log">{job.log}</pre></details>}
