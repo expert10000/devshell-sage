@@ -3285,6 +3285,17 @@
 .sage-result-table th, .sage-result-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--scientific-border); white-space: nowrap; }
 .sage-result-table th button { background: transparent; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; }
 .sage-result-pages { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.sage-saved-table { border: 1px solid var(--scientific-border); border-radius: 10px; padding: 12px; background: rgba(8, 21, 34, .35); }
+.sage-saved-table-toolbar, .sage-saved-table-export { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.sage-saved-table-toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--scientific-muted); }
+.sage-saved-table-toolbar form { display: flex; align-items: end; gap: 6px; }
+.sage-saved-table-toolbar select, .sage-saved-table-toolbar input { min-height: 34px; max-width: 240px; border: 1px solid var(--scientific-border); border-radius: 5px; background: var(--scientific-panel); color: inherit; padding: 5px 8px; }
+.sage-saved-table .sage-result-table { max-height: 460px; border: 1px solid var(--scientific-border); border-radius: 6px; }
+.sage-saved-table .sage-result-table thead th { position: sticky; top: 0; z-index: 1; background: var(--scientific-panel); }
+.sage-saved-table .sage-result-table .sage-table-row-number { position: sticky; left: 0; z-index: 2; min-width: 42px; text-align: right; background: var(--scientific-panel); color: var(--scientific-muted); }
+.sage-saved-table .sage-result-table tbody tr:nth-child(even) { background: rgba(120, 160, 190, .07); }
+.sage-saved-table-export { margin: 14px 0 8px; }
+.sage-saved-table-export small { flex-basis: 100%; }
 .sage-plot { margin: 18px 0; }
 .sage-plot svg { width: 100%; max-width: 720px; height: auto; display: block; border-radius: 8px; }
 .sage-plot figcaption { margin-top: 8px; font-size: 12px; }

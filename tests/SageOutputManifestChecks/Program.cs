@@ -71,10 +71,38 @@ if (args.Length > 1)
     var current = SageOutputArtifactStore.Verify(directory, id, saved);
     if (current["state"]!.GetValue<string>() != "current") throw new Exception("Cold exact verification failed: " + current);
     if (current["artifactCount"]!.GetValue<int>() != 3) throw new Exception("Polynomial plot artifact was not saved.");
-    File.AppendAllText(Path.Combine(directory, "views", "polynomial-samples.json"), " ");
-    if (SageOutputArtifactStore.Verify(directory, id, saved)["state"]!.GetValue<string>() != "invalid")
-        throw new Exception("Tampered polynomial samples were reopened.");
-    Console.WriteLine("PASS: immutable exact table/plot artifacts and cold tamper rejection");
+    var first = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12);
+    var last = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 2, 12);
+    if (first["rowCount"]!.GetValue<int>() != 33 || first["rows"]!.AsArray().Count != 12
+        || last["rows"]!.AsArray().Count != 9 || last["pageCount"]!.GetValue<int>() != 3)
+        throw new Exception("Saved polynomial samples did not page exactly.");
+    var filtered = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12, "-4");
+    if (filtered["rowCount"]!.GetValue<int>() < 1) throw new Exception("Literal table filter lost exact samples.");
+    var sorted = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12, "", 0, true);
+    if (sorted["rows"]![0]![0]!.GetValue<string>() != "4") throw new Exception("Rational table sort changed exact order.");
+    var exportRoot = Path.Combine(directory, "export-check");
+    var csv = SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "csv", exportRoot);
+    var tsv = SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "tsv", exportRoot);
+    if (File.ReadAllLines(csv["path"]!.GetValue<string>()).Length != 34
+        || File.ReadAllLines(tsv["path"]!.GetValue<string>()).Length != 34
+        || !File.ReadAllText(csv["path"]!.GetValue<string>()).Contains("\"-15/4\"", StringComparison.Ordinal)
+        || !File.Exists(csv["provenancePath"]!.GetValue<string>()))
+        throw new Exception("Exact CSV/TSV export or provenance is incomplete.");
+    var viewPath = Path.Combine(directory, "views", "polynomial-samples.json");
+    var intact = File.ReadAllBytes(viewPath);
+    void RejectColdPage(string expected)
+    {
+        try { SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12); }
+        catch (InvalidDataException error) when (error.Message.Contains(expected, StringComparison.Ordinal)) { return; }
+        throw new Exception("Cold page accepted a " + expected + " artifact.");
+    }
+    File.AppendAllText(viewPath, " "); RejectColdPage("artifact-changed");
+    File.Delete(viewPath); RejectColdPage("missing-artifact");
+    File.WriteAllBytes(viewPath, new byte[SageOutputManifest.MaxArtifactBytes + 1]); RejectColdPage("limit-exceeded");
+    try { SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "csv", exportRoot); throw new Exception("Cold export accepted oversized artifact."); }
+    catch (InvalidDataException error) when (error.Message.Contains("limit-exceeded", StringComparison.Ordinal)) { }
+    File.WriteAllBytes(viewPath, intact);
+    Console.WriteLine("PASS: verified paging, exact CSV/TSV export, and cold missing/changed/oversized rejection");
 }
 if (args.Length > 2)
 {

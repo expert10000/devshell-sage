@@ -113,6 +113,7 @@ public partial class Form1
             if (action is not ("status" or "history" or "qualification-summary" or "history-result"
                 or "sage-recipe" or "stop" or "open-log" or "open-output" or "history-open-log"
                 or "history-open-output" or "history-reveal-artifact" or "history-open-artifact"
+                or "history-output-page" or "history-output-export"
                 or "sage-setup-status" or "sage-setup-save" or "sage-setup-check"))
                 throw new InvalidOperationException("Sage action is not registered.");
             if (!_scientificCloseHook)
@@ -150,6 +151,8 @@ public partial class Form1
                 data = await Task.Run(() => ScientificQualificationSummary(profileId, "sage-wsl"));
             else if (action == "history-result")
                 data = await Task.Run(() => ScientificHistoryResult(profileId, request.GetProperty("jobId").GetString() ?? ""));
+            else if (action is "history-output-page" or "history-output-export")
+                data = await Task.Run(() => ScientificHistoryTable(profileId, request, action));
             else if (action is "history-open-log" or "history-open-output" or "history-reveal-artifact" or "history-open-artifact")
                 data = ScientificHistoryOpen(profileId, request, action);
             else if (action == "sage-recipe")

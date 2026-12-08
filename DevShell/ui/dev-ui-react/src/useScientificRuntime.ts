@@ -67,11 +67,17 @@ export interface SageSetupValues {
 }
 
 export interface SageSetupCheck { component: string; state: string; detail: string }
+export interface SageOutputPage { runId: string; artifactId: string; operation: string; columns: string[]; rows: string[][];
+  page: number; pageSize: number; pageCount: number; rowCount: number; savedRowCount: number;
+  filter: string; sortColumn: number | null; descending: boolean; manifestSha256: string; artifactSha256: string }
+export interface SageOutputExport { runId: string; path: string; provenancePath: string; bytes: number; rowCount: number; sha256: string; format: string }
 
 export function useScientificRuntime(bridge: ScientificBridge | null, profileId: string | null, _refreshReport: () => void) {
   const [jobs, setJobs] = useState<Record<string, ScientificJob>>({})
   const [history, setHistory] = useState<ScientificHistoryEntry[] | null>(null)
   const [historyResults, setHistoryResults] = useState<Record<string, SageRunResult>>({})
+  const [outputPages, setOutputPages] = useState<Record<string, SageOutputPage>>({})
+  const [outputExports, setOutputExports] = useState<Record<string, SageOutputExport>>({})
   const [qualificationSummaries, setQualificationSummaries] = useState<Record<string, ScientificQualificationSummary>>({})
   const [setup, setSetup] = useState<SageSetupValues | null>(null)
   const [setupChecks, setSetupChecks] = useState<Record<string, SageSetupCheck>>({})
@@ -96,13 +102,13 @@ export function useScientificRuntime(bridge: ScientificBridge | null, profileId:
       requests.current.delete(requestId)
       setPending(requests.current.size > 0)
       setError(`${action} response timed out. Check job status before retrying.`)
-    }, ['qualification-summary', 'history-result'].includes(action) ? 180000 : 30000)
+    }, ['qualification-summary', 'history-result'].includes(action) ? 180000 : 60000)
     requests.current.set(requestId, timeout)
     bridge.postMessage({ type: 'scientific.runtime', profileId, runtimeId, requestId, action, ...extra })
   }
 
   useEffect(() => {
-    setJobs({}); setHistory(null); setHistoryResults({}); setQualificationSummaries({}); setSetup(null); setSetupChecks({}); setError(''); setPending(false)
+    setJobs({}); setHistory(null); setHistoryResults({}); setOutputPages({}); setOutputExports({}); setQualificationSummaries({}); setSetup(null); setSetupChecks({}); setError(''); setPending(false)
     if (!bridge || !profileId) return
     const receive = (event: MessageEvent) => {
       let message: { type?: string; profileId?: string; requestId?: string; action?: string; error?: string; job?: ScientificJob; data?: unknown }
@@ -116,6 +122,8 @@ export function useScientificRuntime(bridge: ScientificBridge | null, profileId:
       if (message.action === 'status' && Array.isArray(message.data)) message.data.forEach(item => mergeJob(item as ScientificJob))
       else if (message.action === 'history' && Array.isArray(message.data)) { setHistory(message.data as ScientificHistoryEntry[]); setHistoryResults({}); setQualificationSummaries({}) }
       else if (message.action === 'history-result' && message.data) { const result = message.data as SageRunResult; setHistoryResults(previous => ({ ...previous, [result.runId]: result })) }
+      else if (message.action === 'history-output-page' && message.data) { const page = message.data as SageOutputPage; setOutputPages(previous => ({ ...previous, [`${page.runId}:${page.artifactId}`]: page })) }
+      else if (message.action === 'history-output-export' && message.data) { const exported = message.data as SageOutputExport; setOutputExports(previous => ({ ...previous, [exported.runId]: exported })) }
       else if (message.action === 'qualification-summary' && message.data) { const summary = message.data as ScientificQualificationSummary; setQualificationSummaries(previous => ({ ...previous, [summary.runtimeId]: summary })) }
       else if ((message.action === 'sage-setup-status' || message.action === 'sage-setup-save') && message.data)
         { setSetup(message.data as SageSetupValues); if (message.action === 'sage-setup-save') setSetupChecks({}) }
@@ -130,6 +138,6 @@ export function useScientificRuntime(bridge: ScientificBridge | null, profileId:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridge, profileId])
 
-  return { jobs, history, historyResults, qualificationSummaries, setup, setupChecks, pending, error, send,
+  return { jobs, history, historyResults, outputPages, outputExports, qualificationSummaries, setup, setupChecks, pending, error, send,
     busy: Object.values(jobs).some(job => job.state === 'running') }
 }

@@ -244,4 +244,24 @@ public partial class Form1
         }
         return new { path };
     }
+
+    private static JsonObject ScientificHistoryTable(string profileId, JsonElement request, string action)
+    {
+        var jobId = request.GetProperty("jobId").GetString() ?? "";
+        var (directory, result) = ScientificHistoryFind(profileId, jobId);
+        if (result.GetProperty("recipeId").GetString() != "sage.exact.v1" || result.GetProperty("state").GetString() != "succeeded")
+            throw new InvalidOperationException("Only successful exact Sage runs have saved tables.");
+        var artifactId = request.TryGetProperty("artifactId", out var artifact) ? artifact.GetString() ?? "" : "result-table";
+        var filter = request.TryGetProperty("filter", out var query) ? query.GetString() ?? "" : "";
+        var sortColumn = request.TryGetProperty("sortColumn", out var column) && column.ValueKind == JsonValueKind.Number ? column.GetInt32() : (int?)null;
+        var descending = request.TryGetProperty("descending", out var direction) && direction.ValueKind == JsonValueKind.True;
+        if (action == "history-output-page")
+            return SageOutputArtifactStore.ReadTablePage(directory, jobId, result, artifactId,
+                request.TryGetProperty("page", out var page) ? page.GetInt32() : 0,
+                request.TryGetProperty("pageSize", out var size) ? size.GetInt32() : 25,
+                filter, sortColumn, descending);
+        return SageOutputArtifactStore.ExportTable(directory, jobId, result, artifactId,
+            request.GetProperty("format").GetString() ?? "", Path.Combine(ScientificDataRoot, "exports"),
+            filter, sortColumn, descending);
+    }
 }

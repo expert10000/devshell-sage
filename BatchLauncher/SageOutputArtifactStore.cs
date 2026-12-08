@@ -289,4 +289,104 @@ public static class SageOutputArtifactStore
             return new JsonObject { ["state"] = "invalid", ["reasons"] = new JsonArray(error.Message.Length > 300 ? error.Message[..300] : error.Message) };
         }
     }
+
+    private static (JsonElement Manifest, JsonElement Artifact, JsonElement Table, string ManifestHash) VerifiedTable(
+        string directory, string runId, JsonElement savedRoot, string artifactId)
+    {
+        if (artifactId is not ("result-table" or "polynomial-samples"))
+            throw new InvalidDataException("unknown-view: Only registered exact tables can be paged.");
+        var verification = Verify(directory, runId, savedRoot);
+        if (verification["state"]?.GetValue<string>() != "current")
+            throw new InvalidDataException("output-invalid: " + string.Join("; ", verification["reasons"]!.AsArray().Select(x => x!.GetValue<string>())));
+        var manifestBytes = Read(directory, ManifestName, 1048576);
+        var manifest = SageOutputManifest.Parse(JsonDocument.Parse(manifestBytes).RootElement, runId);
+        var artifact = manifest.GetProperty("artifacts").EnumerateArray()
+            .FirstOrDefault(item => item.GetProperty("id").GetString() == artifactId);
+        if (artifact.ValueKind == JsonValueKind.Undefined)
+            throw new InvalidDataException("unknown-view: The requested table is unavailable for this run.");
+        var bytes = Read(directory, artifact.GetProperty("path").GetString()!, SageOutputManifest.MaxArtifactBytes);
+        if (Hash(bytes) != artifact.GetProperty("sha256").GetString())
+            throw new InvalidDataException("artifact-changed: Table hash differs after verification.");
+        var table = JsonDocument.Parse(bytes).RootElement.Clone();
+        return (manifest, artifact, table, Hash(manifestBytes));
+    }
+
+    private static (string[][] Rows, string[] Columns, int Total) TableRows(JsonElement table, string filter, int? sortColumn, bool descending)
+    {
+        if (filter.Length > 128 || filter.Any(char.IsControl)) throw new InvalidDataException("invalid-filter: Use at most 128 printable characters.");
+        var columns = table.GetProperty("columns").EnumerateArray().Select(x => x.GetString()!).ToArray();
+        if (sortColumn is < 0 || sortColumn >= columns.Length) throw new InvalidDataException("invalid-sort: Column is outside the saved table.");
+        var rows = table.GetProperty("rows").EnumerateArray().Select(row => row.EnumerateArray().Select(cell => cell.GetString()!).ToArray())
+            .Where(row => filter.Length == 0 || row.Any(cell => cell.Contains(filter, StringComparison.OrdinalIgnoreCase))).ToArray();
+        if (sortColumn is int index)
+            rows = rows.Select((row, ordinal) => (row, ordinal)).OrderBy(item => item, Comparer<(string[] row, int ordinal)>.Create((left, right) =>
+            {
+                var comparison = CompareCell(left.row[index], right.row[index]);
+                return comparison == 0 ? left.ordinal.CompareTo(right.ordinal) : descending ? -comparison : comparison;
+            })).Select(item => item.row).ToArray();
+        return (rows, columns, rows.Length);
+    }
+
+    private static int CompareCell(string left, string right)
+    {
+        static bool FractionValue(string text, out BigInteger numerator, out BigInteger denominator)
+        {
+            var parts = text.Split('/'); numerator = BigInteger.Zero; denominator = BigInteger.One;
+            if (parts.Length is < 1 or > 2 || !BigInteger.TryParse(parts[0], out numerator)) return false;
+            if (parts.Length == 2 && (!BigInteger.TryParse(parts[1], out denominator) || denominator <= 0)) return false;
+            return true;
+        }
+        if (FractionValue(left, out var a, out var b) && FractionValue(right, out var c, out var d))
+            return (a * d).CompareTo(c * b);
+        return StringComparer.OrdinalIgnoreCase.Compare(left, right);
+    }
+
+    public static JsonObject ReadTablePage(string directory, string runId, JsonElement savedRoot, string artifactId,
+        int page, int pageSize, string filter = "", int? sortColumn = null, bool descending = false)
+    {
+        if (page < 0 || page > SageOutputManifest.MaxRowsPerArtifact || pageSize is < 1 or > 100)
+            throw new InvalidDataException("invalid-page: Page must be nonnegative and size must be 1–100.");
+        var (manifest, artifact, table, manifestHash) = VerifiedTable(directory, runId, savedRoot, artifactId);
+        var (rows, columns, total) = TableRows(table, filter, sortColumn, descending);
+        var pageCount = Math.Max(1, (total + pageSize - 1) / pageSize);
+        if (page >= pageCount) throw new InvalidDataException("invalid-page: Page is outside the filtered table.");
+        var response = new JsonObject { ["runId"] = runId, ["artifactId"] = artifactId, ["operation"] = savedRoot.GetProperty("operation").GetString(),
+            ["page"] = page, ["pageSize"] = pageSize, ["pageCount"] = pageCount, ["rowCount"] = total,
+            ["savedRowCount"] = artifact.GetProperty("rowCount").GetInt32(), ["filter"] = filter,
+            ["sortColumn"] = sortColumn, ["descending"] = descending, ["manifestSha256"] = manifestHash,
+            ["artifactSha256"] = artifact.GetProperty("sha256").GetString(), ["columns"] = new JsonArray(columns.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
+        var outputRows = new JsonArray();
+        foreach (var row in rows.Skip(page * pageSize).Take(pageSize))
+            outputRows.Add(new JsonArray(row.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()));
+        response["rows"] = outputRows;
+        return response;
+    }
+
+    public static JsonObject ExportTable(string directory, string runId, JsonElement savedRoot, string artifactId,
+        string format, string exportRoot, string filter = "", int? sortColumn = null, bool descending = false)
+    {
+        if (format is not ("csv" or "tsv")) throw new InvalidDataException("invalid-format: Choose CSV or TSV.");
+        var (_, artifact, table, manifestHash) = VerifiedTable(directory, runId, savedRoot, artifactId);
+        var (rows, columns, total) = TableRows(table, filter, sortColumn, descending);
+        static string Csv(string cell) => "\"" + cell.Replace("\"", "\"\"") + "\"";
+        var delimiter = format == "csv" ? "," : "\t";
+        string Line(IEnumerable<string> cells) => string.Join(delimiter, cells.Select(cell => format == "csv" ? Csv(cell) : cell));
+        if (format == "tsv" && rows.Prepend(columns).SelectMany(row => row).Any(cell => cell.IndexOfAny(['\t', '\r', '\n']) >= 0))
+            throw new InvalidDataException("invalid-export: Saved cells contain TSV control characters.");
+        var content = string.Join("\r\n", rows.Prepend(columns).Select(Line)) + "\r\n";
+        var bytes = new UTF8Encoding(false).GetBytes(content);
+        if (bytes.Length > 32 * 1024 * 1024) throw new InvalidDataException("limit-exceeded: Export exceeds 32 MiB.");
+        Directory.CreateDirectory(exportRoot);
+        var stem = $"sage-{runId}-{artifactId}-{Guid.NewGuid():N}";
+        var path = Path.Combine(exportRoot, stem + "." + format);
+        Create(path, bytes);
+        var provenance = new JsonObject { ["schemaVersion"] = 1, ["kind"] = "sage-table-export",
+            ["runId"] = runId, ["artifactId"] = artifactId, ["format"] = format, ["rowCount"] = total,
+            ["filter"] = filter, ["sortColumn"] = sortColumn, ["descending"] = descending,
+            ["manifestSha256"] = manifestHash, ["artifactSha256"] = artifact.GetProperty("sha256").GetString(), ["exportSha256"] = Hash(bytes) };
+        var provenancePath = Path.Combine(exportRoot, stem + ".provenance.json");
+        Create(provenancePath, new UTF8Encoding(false).GetBytes(provenance.ToJsonString(Json) + "\n"));
+        return new JsonObject { ["runId"] = runId, ["path"] = path, ["provenancePath"] = provenancePath,
+            ["bytes"] = bytes.Length, ["rowCount"] = total, ["sha256"] = Hash(bytes), ["format"] = format };
+    }
 }
