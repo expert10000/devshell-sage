@@ -4,7 +4,7 @@ Updated: 2026-12-07. This sequence starts after the prefilled prompt, result tab
 
 Status: the manifest writer, cold verifier, exact polynomial sample artifact, and fixed Sage surface viewer are implemented. The current run shapes are small. Large table paging, portable export, and a separate 3D consumer qualification remain open gates; implementation of a view is not a qualification.
 
-Prompt-focused follow-up: the user-facing library now provides 97 copyable commands in 18 task branches, including bounded surface aliases, local favorites, literal MATLAB-like forms, and guarded terminal/Markdown paste.
+Prompt-focused follow-up: the user-facing library now provides 204 copyable commands in 26 task branches, including signed differences, explicit coefficient order, labeled matrix systems, fixed field and surface aliases, local favorites, literal MATLAB-like forms, and guarded terminal/Markdown paste. The next implementation gate is bounded paging and export from verified saved table artifacts.
 
 | # | Proposed commit | Concrete change and gate |
 |---|---|---|

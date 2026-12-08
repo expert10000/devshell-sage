@@ -7,6 +7,7 @@ const storageKey = 'devshell.sage.recent-prompts.v1'
 const favoritesKey = 'devshell.sage.favorite-commands.v1'
 const commands = ['add', 'factor', 'solve', 'field', 'surface']
 const starterCommands = new Set<string>(sagePromptExamples)
+const branchCount = sageCommandTree.reduce((count, node) => count + node.families.length, 0)
 const groupBranch = (group: string) => 'group:' + group
 const familyBranch = (group: string, family: string) => 'family:' + group + ':' + family
 
@@ -114,7 +115,7 @@ export function SagePromptInput({ onExecute, busy, onError }: {
     </section>
     <div className="sage-prompt-examples">{sagePromptExamples.map(example => <button key={example} type="button" onClick={() => loadCommand(example)}>{example}</button>)}</div>
     <details ref={catalog} className="sage-command-catalog" open={catalogOpen} onToggle={event => setCatalogOpen(event.currentTarget.open)}>
-      <summary>Command tree · {sageCommandCatalog.length} examples</summary>
+      <summary>Command tree · {sageCommandCatalog.length} examples / {branchCount} branches</summary>
       <p>Choose an exact task, then use or copy a literal command. Each leaf previews one typed request before Run.</p>
       <div className="sage-catalog-controls">
         <label>Find within this branch <input type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Try cubic, rational, backslash…" /></label>
@@ -145,7 +146,7 @@ export function SagePromptInput({ onExecute, busy, onError }: {
         </section>
       </div>
     </details>
-    {help && <p role="note">Commands resolve to four exact operations or the fixed 3D paraboloid. Fractions use <code>n/d</code>. Literal forms such as <code>factor(x^2 - 1)</code>, <code>mldivide([2 1;1 1],[5;3])</code>, and <code>surf(paraboloid)</code> are accepted; variables and scripts are rejected. Paste up to 4096 characters; one command runs at a time. Enter runs; Shift+Enter adds a line; Up/Down recalls commands; Tab completes a command; Ctrl+R searches recent commands. No prompt text is executed as code.</p>}
+    {help && <p role="note">Commands resolve to four exact operations or the fixed 3D paraboloid. Fractions use <code>n/d</code>. Subtraction becomes addition with a signed second value. Coefficient lists are constant first. Literal forms such as <code>factor(x^2 - 1)</code>, <code>mldivide([2 1;1 1],[5;3])</code>, and <code>surf(paraboloid)</code> are accepted; variables, scripts, and arbitrary surface expressions are rejected. Paste up to 4096 characters; one command runs at a time. Enter runs; Shift+Enter adds a line; Up/Down recalls commands; Tab completes a command; Ctrl+R searches recent commands. No prompt text is executed as code.</p>}
     {recent.length > 0 && <details open={search || undefined}><summary>{search ? 'Search recent commands' : 'Recent commands'} ({candidates.length})</summary>{search && <p>Type to filter; press Up to recall. Escape closes search.</p>}<ul>{candidates.slice(0, 12).map(item => <li key={item}><button type="button" onClick={() => { setText(item); setIndex(-1); onError('') }}>{item}</button></li>)}</ul><button type="button" onClick={() => { setRecent([]); setIndex(-1); try { localStorage.removeItem(storageKey) } catch { /* Storage may be unavailable. */ } }}>Clear recent</button></details>}
   </section>
 }

@@ -18,7 +18,13 @@ const cases = [
   ['factor 1/2*x^2 - 1/2', 'polynomial.factor', { coefficients: [{ numerator: '-1', denominator: '2' }, { numerator: '0', denominator: '1' }, { numerator: '1', denominator: '2' }] }],
   ['>> [2 1;1 1]\\[5;3];', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }],
   ['Q(√2)', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }],
-  ['>> surf(paraboloid);', 'surface.sample', { fixture: 'paraboloid', gridSize: 9 }]
+  ['>> surf(paraboloid);', 'surface.sample', { fixture: 'paraboloid', gridSize: 9 }],
+  ['subtract 1/3 from 1', 'rational.add', { left: { numerator: '1', denominator: '1' }, right: { numerator: '-1', denominator: '3' } }],
+  ['5/4 - -1/4', 'rational.add', { left: { numerator: '5', denominator: '4' }, right: { numerator: '1', denominator: '4' } }],
+  ['factor coefficients ascending: -1, 0, 1', 'polynomial.factor', { coefficients: [{ numerator: '-1', denominator: '1' }, { numerator: '0', denominator: '1' }, { numerator: '1', denominator: '1' }] }],
+  ['solve A: [2 1;1 1] | b: [5;3]', 'matrix.solve', { matrix: [[{ numerator: '2', denominator: '1' }, { numerator: '1', denominator: '1' }], [{ numerator: '1', denominator: '1' }, { numerator: '1', denominator: '1' }]], rhs: [{ numerator: '5', denominator: '1' }, { numerator: '3', denominator: '1' }] }],
+  ['split 2,3,7 in Q(√2)', 'number-field.quadratic.inspect', { radicand: '2', primes: ['2', '3', '7'] }],
+  ['surface z=x^2+y^2', 'surface.sample', { fixture: 'paraboloid', gridSize: 9 }]
 ]
 for (const [command, operation, parameters] of cases) {
   const resolved = resolveSagePrompt(command)
@@ -38,7 +44,10 @@ for (const node of sageCommandTree) {
 for (const command of sagePromptExamples) assert.ok(sageCommandCatalog.some(item => item.command === command), command)
 for (const item of sageCommandCatalog) {
   assert.ok(sageCommandTree.find(node => node.group === item.group)?.families.some(family => family.label === item.family), item.command)
-  assert.equal(resolveSagePrompt(item.command).operation, operationByGroup[item.group], item.command)
+  let resolved
+  try { resolved = resolveSagePrompt(item.command) }
+  catch (error) { throw new Error(`Catalog command failed: ${item.command}`, { cause: error }) }
+  assert.equal(resolved.operation, operationByGroup[item.group], item.command)
 }
 
 for (const [command, code] of [
@@ -58,8 +67,13 @@ for (const [command, code] of [
   ['factor sin(x)', 'invalid-polynomial'],
   ['mldivide(A,b)', 'unsupported-command'],
   ['F = factor(x^2-1)', 'unsupported-command'],
-  ['surf(x^2+y^2)', 'unsupported-fixture']
+  ['surf(x^2+y^2)', 'unsupported-fixture'],
+  ['surface z=x^2+y^3', 'unsupported-fixture'],
+  ['surface paraboloid grid 17', 'unsupported-fixture'],
+  ['field 2 primes 2,3,11', 'unsupported-fixture'],
+  ['subtract 1/0 from 1', 'zero-denominator'],
+  ['leftdivide(A,b)', 'unsupported-command']
 ]) {
   assert.throws(() => resolveSagePrompt(command), error => error.message.startsWith(code + ':'), command)
 }
-console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 17 typed rejections`)
+console.log(`PASS: ${cases.length} Sage prompt resolutions, ${sageCommandCatalog.length} catalog commands, and 22 typed rejections`)
