@@ -96,6 +96,8 @@ export function useScientificRuntime(bridge: ScientificBridge | null, profileId:
 
   const send = (runtimeId: string, action: string, extra: Record<string, unknown> = {}) => {
     if (!bridge || !profileId) { setError('Select a Sage workspace profile in the desktop app.'); return }
+    if (action === 'history-output-export' && typeof extra.jobId === 'string')
+      setOutputExports(previous => { const next = { ...previous }; delete next[extra.jobId as string]; return next })
     const requestId = crypto.randomUUID()
     setError(''); setPending(true)
     const timeout = setTimeout(() => {

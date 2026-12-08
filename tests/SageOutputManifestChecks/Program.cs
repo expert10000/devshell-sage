@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BatchLauncher;
@@ -70,7 +72,15 @@ if (args.Length > 1)
     var saved = Element(original);
     var current = SageOutputArtifactStore.Verify(directory, id, saved);
     if (current["state"]!.GetValue<string>() != "current") throw new Exception("Cold exact verification failed: " + current);
-    if (current["artifactCount"]!.GetValue<int>() != 3) throw new Exception("Polynomial plot artifact was not saved.");
+    if (current["artifactCount"]!.GetValue<int>() != 4) throw new Exception("Polynomial plot and dense grid were not saved.");
+    var gridFirst = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-grid", 0, 100);
+    var gridMiddle = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-grid", 5, 100);
+    var gridLast = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-grid", 10, 100);
+    if (gridFirst["rowCount"]!.GetValue<int>() != 1025 || gridFirst["pageCount"]!.GetValue<int>() != 11
+        || gridFirst["rows"]![0]![0]!.GetValue<string>() != "-8"
+        || gridMiddle["rows"]![12]![0]!.GetValue<string>() != "0"
+        || gridLast["rows"]!.AsArray().Count != 25 || gridLast["rows"]![24]![0]!.GetValue<string>() != "8")
+        throw new Exception("Dense exact grid did not page from first through final row.");
     var first = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12);
     var last = SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 2, 12);
     if (first["rowCount"]!.GetValue<int>() != 33 || first["rows"]!.AsArray().Count != 12
@@ -83,26 +93,48 @@ if (args.Length > 1)
     var exportRoot = Path.Combine(directory, "export-check");
     var csv = SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "csv", exportRoot);
     var tsv = SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "tsv", exportRoot);
+    var gridCsv = SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-grid", "csv", exportRoot);
     if (File.ReadAllLines(csv["path"]!.GetValue<string>()).Length != 34
         || File.ReadAllLines(tsv["path"]!.GetValue<string>()).Length != 34
+        || File.ReadAllLines(gridCsv["path"]!.GetValue<string>()).Length != 1026
         || !File.ReadAllText(csv["path"]!.GetValue<string>()).Contains("\"-15/4\"", StringComparison.Ordinal)
         || !File.Exists(csv["provenancePath"]!.GetValue<string>()))
         throw new Exception("Exact CSV/TSV export or provenance is incomplete.");
-    var viewPath = Path.Combine(directory, "views", "polynomial-samples.json");
+    var viewPath = Path.Combine(directory, "views", "polynomial-grid.json");
     var intact = File.ReadAllBytes(viewPath);
     void RejectColdPage(string expected)
     {
-        try { SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-samples", 0, 12); }
+        try { SageOutputArtifactStore.ReadTablePage(directory, id, saved, "polynomial-grid", 0, 100); }
         catch (InvalidDataException error) when (error.Message.Contains(expected, StringComparison.Ordinal)) { return; }
         throw new Exception("Cold page accepted a " + expected + " artifact.");
     }
     File.AppendAllText(viewPath, " "); RejectColdPage("artifact-changed");
     File.Delete(viewPath); RejectColdPage("missing-artifact");
     File.WriteAllBytes(viewPath, new byte[SageOutputManifest.MaxArtifactBytes + 1]); RejectColdPage("limit-exceeded");
-    try { SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-samples", "csv", exportRoot); throw new Exception("Cold export accepted oversized artifact."); }
+    try { SageOutputArtifactStore.ExportTable(directory, id, saved, "polynomial-grid", "csv", exportRoot); throw new Exception("Cold export accepted oversized artifact."); }
     catch (InvalidDataException error) when (error.Message.Contains("limit-exceeded", StringComparison.Ordinal)) { }
     File.WriteAllBytes(viewPath, intact);
-    Console.WriteLine("PASS: verified paging, exact CSV/TSV export, and cold missing/changed/oversized rejection");
+    var changedGrid = JsonNode.Parse(intact)!.AsObject();
+    changedGrid["rows"]![0]![1] = "999";
+    var changedBytes = Encoding.UTF8.GetBytes(changedGrid.ToJsonString() + "\n");
+    File.WriteAllBytes(viewPath, changedBytes);
+    var manifestPath = Path.Combine(directory, SageOutputArtifactStore.ManifestName);
+    var changedManifest = JsonNode.Parse(File.ReadAllText(manifestPath))!.AsObject();
+    var descriptor = changedManifest["artifacts"]!.AsArray().Last()!.AsObject();
+    descriptor["bytes"] = changedBytes.Length;
+    descriptor["sha256"] = Convert.ToHexString(SHA256.HashData(changedBytes)).ToLowerInvariant();
+    var manifestBytes = Encoding.UTF8.GetBytes(changedManifest.ToJsonString() + "\n");
+    File.WriteAllBytes(manifestPath, manifestBytes);
+    var forgedRoot = (JsonObject)original.DeepClone();
+    forgedRoot["outputManifestSha256"] = Convert.ToHexString(SHA256.HashData(manifestBytes)).ToLowerInvariant();
+    try { SageOutputArtifactStore.ReadTablePage(directory, id, Element(forgedRoot), "polynomial-grid", 0, 100); throw new Exception("Forged grid was accepted."); }
+    catch (InvalidDataException error) when (error.Message.Contains("view-mismatch", StringComparison.Ordinal)) { }
+    var priorDirectory = Path.GetDirectoryName(source)!;
+    using var priorDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(priorDirectory, "results.json")));
+    var prior = priorDocument.RootElement;
+    if (SageOutputArtifactStore.Verify(priorDirectory, prior.GetProperty("runId").GetString()!, prior)["state"]!.GetValue<string>() != "current")
+        throw new Exception("A previously saved polynomial manifest no longer verifies.");
+    Console.WriteLine("PASS: 1,025-row paging/export, prior manifest, and cold missing/changed/oversized/forged rejection");
 }
 if (args.Length > 2)
 {

@@ -102,23 +102,29 @@ public static class SageOutputArtifactStore
         }
         public override string ToString() => D.IsOne ? N.ToString() : N + "/" + D;
     }
-    private static JsonObject Plot(JsonObject result)
+    private static JsonObject PolynomialSamples(JsonObject result, bool dense)
     {
         var coefficients = result["result"]!["coefficients"]!.AsArray()
             .Select(item => Fraction.Make(BigInteger.Parse(item!["numerator"]!.GetValue<string>()),
                 BigInteger.Parse(item["denominator"]!.GetValue<string>()))).ToArray();
         if (coefficients.Length is < 2 or > 7) throw new InvalidDataException("invalid-result: Polynomial degree is out of bounds.");
         var rows = new JsonArray();
-        for (var index = -16; index <= 16; index++)
+        var half = dense ? 512 : 16;
+        var denominator = dense ? 64 : 4;
+        for (var index = -half; index <= half; index++)
         {
-            var x = Fraction.Make(index, 4); var y = Fraction.Make(0, 1);
+            var x = Fraction.Make(index, denominator); var y = Fraction.Make(0, 1);
             foreach (var coefficient in coefficients.Reverse())
                 y = Fraction.Make(y.N * x.N * coefficient.D + coefficient.N * y.D * x.D, y.D * x.D * coefficient.D);
             rows.Add(new JsonArray(x.ToString(), y.ToString()));
         }
-        return new JsonObject { ["schemaVersion"] = 1, ["kind"] = "sage-polynomial-samples", ["runId"] = result["runId"]!.GetValue<string>(),
-            ["domain"] = "x=-4..4; step=1/4", ["columns"] = new JsonArray("x", "f(x)"), ["rows"] = rows };
+        return new JsonObject { ["schemaVersion"] = 1, ["kind"] = dense ? "sage-polynomial-grid" : "sage-polynomial-samples",
+            ["runId"] = result["runId"]!.GetValue<string>(),
+            ["domain"] = dense ? "x=-8..8; step=1/64" : "x=-4..4; step=1/4",
+            ["columns"] = new JsonArray("x", "f(x)"), ["rows"] = rows };
     }
+    private static JsonObject Plot(JsonObject result) => PolynomialSamples(result, false);
+    private static JsonObject Grid(JsonObject result) => PolynomialSamples(result, true);
     private static JsonObject Descriptor(string id, string path, string view, byte[] bytes, int rows, int items) => new()
     {
         ["id"] = id, ["path"] = path, ["mediaType"] = "application/json", ["viewType"] = view,
@@ -146,6 +152,12 @@ public static class SageOutputArtifactStore
                 throw new InvalidDataException("limit-exceeded: Plot artifact exceeds the manifest bounds.");
             Create(Path.Combine(directory, "views", "polynomial-samples.json"), bytes);
             artifacts.Add(Descriptor("polynomial-samples", "views/polynomial-samples.json", "plot-2d", bytes, 33, 33));
+            var grid = Grid(result); var gridBytes = Encoding.UTF8.GetBytes(grid.ToJsonString(Json) + "\n");
+            if (gridBytes.Length > SageOutputManifest.MaxArtifactBytes
+                || source.Length + tableBytes.Length + bytes.Length + gridBytes.Length > SageOutputManifest.MaxRunBytes)
+                throw new InvalidDataException("limit-exceeded: Dense polynomial grid exceeds the manifest bounds.");
+            Create(Path.Combine(directory, "views", "polynomial-grid.json"), gridBytes);
+            artifacts.Add(Descriptor("polynomial-grid", "views/polynomial-grid.json", "table", gridBytes, 1025, 1025));
         }
         var manifest = new JsonObject
         {
@@ -248,12 +260,15 @@ public static class SageOutputArtifactStore
                 throw new InvalidDataException("source-mismatch: Desktop result differs from the exact source result.");
             if (surface) SageSurfaceContract.ValidateResult(JsonSerializer.SerializeToElement(exact), runId);
             else SageExactContract.ValidateResult(JsonSerializer.SerializeToElement(exact), exact["operation"]!.GetValue<string>());
+            var listed = manifest.GetProperty("artifacts").EnumerateArray().ToArray();
             var expectedArtifacts = surface
                 ? new[] { ("surface/results.json", "typed-result"), ("views/surface-geometry.json", "geometry-3d") }
                 : exact["operation"]!.GetValue<string>() == "polynomial.factor"
-                    ? new[] { ("exact/results.json", "typed-result"), ("views/result-table.json", "table"), ("views/polynomial-samples.json", "plot-2d") }
+                    ? listed.Length == 3
+                        ? new[] { ("exact/results.json", "typed-result"), ("views/result-table.json", "table"), ("views/polynomial-samples.json", "plot-2d") }
+                        : new[] { ("exact/results.json", "typed-result"), ("views/result-table.json", "table"),
+                            ("views/polynomial-samples.json", "plot-2d"), ("views/polynomial-grid.json", "table") }
                     : new[] { ("exact/results.json", "typed-result"), ("views/result-table.json", "table") };
-            var listed = manifest.GetProperty("artifacts").EnumerateArray().ToArray();
             if (listed.Length != expectedArtifacts.Length || listed.Where((item, index) =>
                     item.GetProperty("path").GetString() != expectedArtifacts[index].Item1
                     || item.GetProperty("viewType").GetString() != expectedArtifacts[index].Item2
@@ -271,7 +286,7 @@ public static class SageOutputArtifactStore
                 var view = artifact.GetProperty("viewType").GetString();
                 if (view is "table" or "plot-2d" or "geometry-3d")
                 {
-                    var expectedView = view switch { "table" => Table(exact), "plot-2d" => Plot(exact),
+                    var expectedView = relative == "views/polynomial-grid.json" ? Grid(exact) : view switch { "table" => Table(exact), "plot-2d" => Plot(exact),
                         _ => Geometry(exact, artifact.GetProperty("schemaVersion").GetInt32() == 2) };
                     var parsed = JsonNode.Parse(file);
                     if (!JsonNode.DeepEquals(parsed, expectedView))
@@ -293,7 +308,7 @@ public static class SageOutputArtifactStore
     private static (JsonElement Manifest, JsonElement Artifact, JsonElement Table, string ManifestHash) VerifiedTable(
         string directory, string runId, JsonElement savedRoot, string artifactId)
     {
-        if (artifactId is not ("result-table" or "polynomial-samples"))
+        if (artifactId is not ("result-table" or "polynomial-samples" or "polynomial-grid"))
             throw new InvalidDataException("unknown-view: Only registered exact tables can be paged.");
         var verification = Verify(directory, runId, savedRoot);
         if (verification["state"]?.GetValue<string>() != "current")

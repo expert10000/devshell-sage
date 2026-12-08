@@ -3285,6 +3285,9 @@
 .sage-result-table th, .sage-result-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--scientific-border); white-space: nowrap; }
 .sage-result-table th button { background: transparent; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; }
 .sage-result-pages { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.sage-saved-table .sage-result-pages { flex-wrap: wrap; }
+.sage-saved-table .sage-result-pages form { display: flex; align-items: center; gap: 5px; }
+.sage-saved-table .sage-result-pages input { width: 66px; min-height: 32px; border: 1px solid var(--scientific-border); border-radius: 5px; background: var(--scientific-panel); color: inherit; padding: 4px 6px; }
 .sage-saved-table { border: 1px solid var(--scientific-border); border-radius: 10px; padding: 12px; background: rgba(8, 21, 34, .35); }
 .sage-saved-table-toolbar, .sage-saved-table-export { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
 .sage-saved-table-toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--scientific-muted); }
